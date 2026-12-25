@@ -58,7 +58,7 @@ FIELDS = {"refc": ("REFC", "entire atmosphere"), "gust": ("GUST", "surface"), "t
           "csnow": ("CSNOW", "surface"), "cicep": ("CICEP", "surface"), "cfrzr": ("CFRZR", "surface"),
           "crain": ("CRAIN", "surface")}
 ALL_VARS = list(FIELDS)
-PAST_VARS = ["apcp"]
+PAST_VARS = ["apcp", "asnow"]
 _region = {}
 
 
@@ -144,12 +144,12 @@ def load_weather(now):
             if 1 <= fh <= limit:
                 plan.append((t, cycle, fh))
                 break
-    old = [top - timedelta(hours=i) for i in range(18, 0, -1)]
+    old = [top - timedelta(hours=i) for i in range(36, 0, -1)]
     jobs = {(c, fh) for _, c, fh in plan} | {(c, fh - 1) for _, c, fh in plan if fh > 1}
     hrrr(plan[0][1], plan[0][2], ALL_VARS)  # sets the region before threads start
     with ThreadPoolExecutor(max_workers=8) as pool:
         list(pool.map(lambda j: hrrr(j[0], j[1], ALL_VARS), jobs))
-        past = list(pool.map(lambda t: hrrr(t - timedelta(hours=1), 1, PAST_VARS)["apcp"], old))
+        past = list(pool.map(lambda t: hrrr(t - timedelta(hours=1), 1, PAST_VARS), old))
     hours, frames = [], []
     for t, cycle, fh in plan:
         d = hrrr(cycle, fh, ALL_VARS)
@@ -215,13 +215,16 @@ def sample_routes():
     return out
 
 
-def rate(snow, ground, gust, wet):
-    """Fixed, untested rules. 0 clear, 1 slick, 2 chains likely, 3 closure risk."""
-    out = []
+def rate(snow, ground, gust, wet, earlier=()):
+    """Fixed rules. 0 nothing flagged, 1 slick, 2 chains likely, 3 closure risk.
+    snow is inches per forecast hour, earlier the hourly inches before the first of them.
+    The closure thresholds were set on past storms with tools/backtest.py."""
+    history = list(earlier)[-35:]
+    full, k, out = history + list(snow), len(history), []
     for i, s in enumerate(snow):
-        acc6, acc12 = sum(snow[max(0, i - 5):i + 1]), sum(snow[max(0, i - 11):i + 1])
+        acc6, acc24 = sum(full[max(0, k + i - 5):k + i + 1]), sum(full[max(0, k + i - 23):k + i + 1])
         cold = ground[i] <= 34
-        if acc12 >= 12 or (s >= 2 and cold) or (gust[i] >= 50 and s >= .5):
+        if acc24 >= 20 or (s >= 1.5 and cold) or (gust[i] >= 40 and s >= 1):
             out.append(3)
         elif (s >= .5 and cold) or (acc6 >= 4 and ground[i] <= 36):
             out.append(2)
@@ -245,11 +248,12 @@ def route_weather(frames, past, routes):
                 snow = [round(float(f["snow_in"][g]), 2) for f in frames]
                 ground = [round(float(f["tground"][g] - 273.15) * 1.8 + 32) for f in frames]
                 gust = [round(float(f["gust"][g]) * 2.237) for f in frames]
-                # wet: any measurable precipitation in this hour or the 18 before it
-                series = [float(p[g]) for p in past] + [float(f["apcp"][g]) for f in frames]
-                wet = [any(v >= .25 for v in series[max(0, len(past) + i - 18):len(past) + i + 1])
+                # wet: any measurable precipitation in this hour or the 36 before it (refreezes through the next night)
+                series = [float(p["apcp"][g]) for p in past] + [float(f["apcp"][g]) for f in frames]
+                earlier = [float(p["asnow"][g]) * 39.37 for p in past]
+                wet = [any(v >= .25 for v in series[max(0, len(past) + i - 36):len(past) + i + 1])
                        for i in range(len(frames))]
-                points.append({"lv": "".join(map(str, rate(snow, ground, gust, wet))),
+                points.append({"lv": "".join(map(str, rate(snow, ground, gust, wet, earlier))),
                                "sn": [round(s, 1) for s in snow], "tg": ground, "gu": gust})
             seq.append([ids[g], round(frac, 4), round(x, 4), round(y, 4)])
         per_route[rid] = {"s": seq, "cc": [], "ice": []}
@@ -500,7 +504,7 @@ def outlook():
         alerts = json.loads(get(f"https://api.weather.gov/alerts/active?point={lat},{lon}"))["features"]
         out.append({"name": name,
                     "alerts": sorted({a["properties"]["event"] for a in alerts}),
-                    "days": [{"name": p["name"], "temp": p["temperature"], "short": p["shortForecast"],
+                    "days": [{"name": p["name"], "start": p["startTime"], "temp": p["temperature"], "short": p["shortForecast"],
                               "text": p["detailedForecast"]} for p in periods]})
     return out
 

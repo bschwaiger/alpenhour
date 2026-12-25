@@ -27,17 +27,15 @@ BOUNDS = (-123.05, 37.35, -119.15, 39.85)  # west, south, east, north
 
 ORIGIN = ("San Francisco", 37.7749, -122.4194)
 DESTINATIONS = [
-    ("donnerlake", "Donner Lake, South Shore", 39.3193, -120.2413),  # state park
+    ("donnerlake", "Donner South Shore / Sugar Bowl", 39.3193, -120.2413),  # state park
     ("south", "South Lake Tahoe", 38.9560, -119.9420),
     ("truckee", "Truckee", 39.3280, -120.1833),
     ("tahoecity", "Tahoe City", 39.1677, -120.1452),
     ("palisades", "Palisades Tahoe", 39.1967, -120.2357),
     ("northstar", "Northstar", 39.2746, -120.1210),
-    ("kingsbeach", "Kings Beach", 39.2377, -120.0266),
-    ("incline", "Incline Village", 39.2510, -119.9730),
+    ("incline", "Kings Beach / Incline", 39.2510, -119.9730),
     ("kirkwood", "Kirkwood", 38.6850, -120.0653),
     ("bearvalley", "Bear Valley", 38.4646, -120.0430),
-    ("sugarbowl", "Sugar Bowl", 39.3047, -120.3335),
 ]
 
 
@@ -174,7 +172,8 @@ def profile(pts, total_km, elevation):
 
 if __name__ == "__main__":
     DATA.mkdir(parents=True, exist_ok=True)
-    geo = {"bounds": BOUNDS, "origin": {"name": ORIGIN[0], "lon": ORIGIN[2], "lat": ORIGIN[1]},
+    geo = {"license": "Contains information from OpenStreetMap (c) OpenStreetMap contributors, made available under the Open Database License (ODbL) https://opendatacommons.org/licenses/odbl/1-0/",
+           "bounds": BOUNDS, "origin": {"name": ORIGIN[0], "lon": ORIGIN[2], "lat": ORIGIN[1]},
            "routes": routes(), "lake": lake()}
     elevation = terrain()
     for r in geo["routes"]:

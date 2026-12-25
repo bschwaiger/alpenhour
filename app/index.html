@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Alpenhour</title>
+<meta name="description" content="Unofficial road condition estimates, hour by hour, for the drive from San Francisco to Donner Lake, Truckee, Lake Tahoe and Bear Valley.">
 <meta name="claude:search" content="When to drive from San Francisco to Donner Lake, Truckee, Lake Tahoe and Bear Valley: a departure planner with a map of road conditions, forecast radar, chain control, measured traffic and elevation profile. Road conditions marked by color, shape and word. Unofficial.">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -20,7 +21,10 @@
 </header>
 <main>
   <p id="stale" class="banner" hidden></p>
-  <nav id="dests" aria-label="Destination"></nav>
+  <section class="card">
+    <h3>Where to</h3>
+    <nav id="dests" aria-label="Destination"></nav>
+  </section>
 
   <section class="hero card" aria-live="polite">
     <p class="eyebrow" id="routeline"></p>
@@ -33,37 +37,40 @@
     <h3>When to leave</h3>
     <div class="scroller" id="hours" role="listbox" aria-label="Departure time"></div>
     <ul class="legend" id="legend"></ul>
-    <p class="picked" id="picked"></p>
-    <svg id="profile" viewBox="0 0 900 200" role="img" aria-label="Elevation along the drive, colored by road condition when you get there"></svg>
-    <div class="links" id="links"></div>
+    <p class="caution">These are estimates and can miss snow, ice and closures. Before you go, check <a href="https://quickmap.dot.ca.gov/" target="_blank" rel="noopener">Caltrans QuickMap</a> or call 800-427-7623.</p>
   </section>
 
-  <section class="card mapcard">
-    <div class="toolbar">
-      <div class="seg" id="colorMode" role="group" aria-label="Map view">
-        <button data-v="arrive">My drive</button>
-        <button data-v="time">Weather by hour</button>
-        <button data-v="traffic">Traffic now</button>
-      </div>
-      <div class="toggles" id="layers"></div>
+  <section class="card drive">
+    <div class="tabs" id="colorMode" role="group" aria-label="Preview">
+      <button data-v="drive">Preview your drive</button>
+      <button data-v="time">Preview conditions</button>
     </div>
-    <p class="modenote" id="modenote" aria-live="polite"></p>
+    <div id="drivehead">
+      <span class="depchip" id="depchip"></span>
+      <p class="picked" id="picked"></p>
+    </div>
     <div class="mapwrap">
       <canvas id="map" aria-label="Map of the drive"></canvas>
+      <div id="bubble" hidden></div>
+      <div class="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">&copy; OpenStreetMap contributors</a> &middot; Terrain: Mapzen, USGS, NOAA</div>
+    </div>
+    <svg id="profile" viewBox="0 0 900 200" role="img" aria-label="Elevation along the drive, with your position and the road condition"></svg>
+    <div class="timebar">
+      <button id="play">&#9654; Preview drive</button>
+      <div class="track"><input type="range" id="time" aria-label="Time shown on the map"><div id="ticks"></div></div>
+      <output id="timelabel"></output>
+    </div>
+    <div class="toolbar">
+      <div class="toggles" id="layers"></div>
       <div class="zoom">
         <button id="zin" aria-label="Zoom in">+</button>
         <button id="zout" aria-label="Zoom out">&minus;</button>
         <button id="vtrip">Trip</button>
         <button id="vmtn">Passes</button>
       </div>
-      <div id="bubble" hidden></div>
-    </div>
-    <div class="timebar">
-      <button id="play" aria-label="Play">&#9654;</button>
-      <input type="range" id="time" aria-label="Time shown on the map">
-      <output id="timelabel"></output>
     </div>
     <ul class="legend" id="maplegend"></ul>
+    <div class="links" id="links"></div>
   </section>
 
   <section class="card">
@@ -72,15 +79,45 @@
   </section>
 
   <section class="card">
-    <h3 id="weektitle">Week ahead</h3>
-    <div class="scroller week" id="week"></div>
+    <h3 id="weektitle">Outlook</h3>
+    <p class="caution">Rough road guess from the National Weather Service forecast, less reliable the further out.</p>
+    <div class="outlook" id="week"></div>
   </section>
 
   <footer>
-    <p><b>Unofficial.</b> Not affiliated with Caltrans, CHP or NOAA. Forecasts and road data can be late or wrong, and drive times are estimates. Caltrans and CHP decide chain controls and closures: check <a href="https://quickmap.dot.ca.gov/" target="_blank" rel="noopener">QuickMap</a> or call 800-427-7623, obey signs and officers, and do not use this while driving. Provided as is, without warranty.</p>
-    <p><b>Ratings</b> come from fixed rules that have not yet been checked against past storms. Chain controls in force, and Caltrans signs reporting ice or snow, raise them for the next 9 hours.</p>
-    <p><b>Sources:</b> weather NOAA HRRR and National Weather Service; chain control, closures, signs and traffic speeds Caltrans (CWWP2, PeMS); incidents CHP; routes and lake <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">&copy; OpenStreetMap contributors</a> (ODbL) via OSRM; terrain Mapzen Terrain Tiles on AWS (USGS 3DEP, SRTM, ETOPO1).</p>
-    <p><b>Privacy:</b> this page has no accounts of its own, no analytics and no tracking. Your destination choice stays in your browser. If you view this page on claude.ai, that service applies its own terms.</p>
+    <p><b>Unofficial and provided as is.</b> Not affiliated with Caltrans, CHP or NOAA. Forecasts and road data can be late, incomplete or wrong. Caltrans and CHP decide chain controls and closures: check <a href="https://quickmap.dot.ca.gov/" target="_blank" rel="noopener">QuickMap</a> or call 800-427-7623, obey signs and officers, and do not use this while driving. In an emergency call 911.</p>
+    <details id="legal">
+      <summary>Disclaimer, data sources, privacy and copyright</summary>
+
+      <h4>Do not rely on this site to decide whether a road is passable</h4>
+      <p>Alpenhour is a free, non-commercial, unofficial planning aid. It is not affiliated with, endorsed by or a product of Caltrans, the California Highway Patrol, NOAA, the National Weather Service, Google or Apple.</p>
+      <p>Ratings, best times and drive times are automated estimates made by Alpenhour from public data. They have been tested only to a limited degree and can be wrong in either direction, including showing nothing flagged where a road is icy, under chain control or closed. Data can be old, incomplete or unavailable.</p>
+      <p>Before you travel, check Caltrans QuickMap or call 800-427-7623 and check the National Weather Service. Obey signs, chain controls and officers, carry chains and use your own judgment. You are responsible for the decision to travel and for how you drive.</p>
+
+      <h4>No warranty and limitation of liability</h4>
+      <p><b>To the fullest extent permitted by law, this site and its content are provided "as is" and "as available", without warranties of any kind, express or implied, including accuracy, merchantability, fitness for a particular purpose and non-infringement.</b></p>
+      <p><b>To the fullest extent permitted by law, the author and contributors are not liable for any loss, damage or injury arising from the use of this site or reliance on its data.</b> Nothing here limits liability that cannot be limited under applicable law, including liability for fraud, willful injury or gross negligence.</p>
+      <p>Links to Google Maps, Apple Maps and Caltrans lead to services with their own terms. This site may change or stop at any time.</p>
+
+      <h4>Ratings</h4>
+      <p id="ratingnote">Ratings come from fixed rules applied to forecast snow, ground temperature and wind. The closure rule was set on 8 storms from 2021 to 2026, using closure times taken from news reports and near-term weather data: on storms left out of the fitting, it flagged about 8 of 10 closed hours, and about half of the hours it flagged were not closed. Forecasts a day or two ahead will do worse. The chain and ice ratings have not been measured in this way. Chain controls in force, and Caltrans signs reporting ice or snow, raise them for the next 9 hours.</p>
+
+      <h4>Data sources and credits</h4>
+      <ul>
+        <li>Weather: derived from NOAA HRRR model data, with forecasts and alerts from the National Weather Service (api.weather.gov). The maps and ratings are derived products, not NOAA or National Weather Service products.</li>
+        <li>Roads: chain control, closures, signs and traffic speeds from Caltrans (CWWP2 and PeMS); incidents from the California Highway Patrol.</li>
+        <li>Routes and lake outline: contains information from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, which is made available here under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License (ODbL)</a>. Routes computed with OSRM. The route file data/geo.json is available under the ODbL.</li>
+        <li>Terrain: United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey; ETOPO1 courtesy of DOC/NOAA/NESDIS/NCEI. Tiles by Mapzen through AWS Terrain Tiles (<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">full attribution list</a>).</li>
+      </ul>
+
+      <h4>Privacy</h4>
+      <p>No accounts, forms, cookies, analytics, advertising or tracking. Your destination choice is stored only in your own browser. The company that hosts this site receives your IP address and browser details with each request, as any web host does, and handles them under its own privacy policy.</p>
+
+      <h4>Copyright and contact</h4>
+      <p>&copy; 2026 Alpenhour contributors. The code and design are available under the MIT License. No claim is made to government data, OpenStreetMap data or terrain data, which keep their own terms.</p>
+      <p>Last updated 25 December 2026.</p>
+    </details>
+    <p>&copy; 2026 Alpenhour contributors</p>
   </footer>
 </main>
 <script src="app.js"></script>

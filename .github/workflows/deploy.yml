@@ -1,0 +1,38 @@
+# Rebuild the data every hour and publish app/ to Cloudflare.
+# Runs only once the repository variable DEPLOY is "on" and both secrets are set.
+name: Refresh and deploy
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: deploy
+jobs:
+  deploy:
+    if: vars.DEPLOY == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - uses: actions/cache@v4
+        with:
+          path: .cache
+          key: hrrr-${{ github.run_id }}
+          restore-keys: hrrr-
+      - run: python tools/update.py
+      - run: python tools/checkdata.py
+      - run: find .cache -name '*.npz' -mmin +2880 -delete
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy

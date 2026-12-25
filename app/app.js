@@ -2,7 +2,7 @@
 (async () => {
 const $ = id => document.getElementById(id);
 const LEVELS = [
-  { sym: '✓', word: 'Clear', say: 'clear roads' },
+  { sym: '○', word: 'Nothing flagged', say: 'no flagged hazard' },
   { sym: '▲', word: 'Icy spots', say: 'icy spots' },
   { sym: '■', word: 'Snow, chains likely', say: 'snow and likely chain control' },
   { sym: '✕', word: 'Closure risk', say: 'a risk of closure' },
@@ -40,11 +40,11 @@ const nowIdx = () => { let i = 0; while (i + 1 < N && H[i + 1] <= nowS()) i++; r
 let i0 = nowIdx();
 const fmt = o => new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', ...o });
 const fDay = fmt({ weekday: 'short' }), fHour = fmt({ hour: 'numeric' }), fTime = fmt({ hour: 'numeric', minute: '2-digit' }),
-  fH24 = fmt({ hour: '2-digit', hourCycle: 'h23' });
+  fH24 = fmt({ hour: '2-digit', hourCycle: 'h23' }), fDate = fmt({ weekday: 'short', month: 'short', day: 'numeric' });
 const when = s => `${fDay.format(s * 1000)} ${fHour.format(s * 1000)}`;
 const hm = min => `${Math.floor(Math.round(min) / 60)} h ${String(Math.round(min) % 60).padStart(2, '0')} min`;
 
-const state = { dest: 'donnerlake', dep: null, t: i0, p: null, mode: 'arrive', radar: true, chains: true, incidents: true, signs: false };
+const state = { dest: 'donnerlake', dep: null, t: i0, p: null, mode: 'drive', radar: true, chains: true, incidents: true, signs: false };
 try { const d = localStorage.getItem('dest'); if (geo.routes.some(r => r.id === d)) state.dest = d; } catch (e) { /* private mode */ }
 
 const route = () => geo.routes.find(r => r.id === state.dest);
@@ -55,16 +55,16 @@ const trafficFresh = () => age() < 5400 && !live.missing.includes('traffic');
 /* ---------- trip model ---------- */
 const driveMin = d => route().min + (d === i0 && trafficFresh() ? per().delay || 0 : 0);
 const depTime = d => d === i0 ? Math.max(nowS(), H[d]) : H[d];
-function levelAt(pid, frac, at) {
+function levelAt(pid, frac, at, id = state.dest) {
   const idx = Math.max(0, Math.floor((at - H[0]) / 3600));
   if (idx >= N) return null;
   let l = +live.points[pid].lv[idx];
   // Nobody knows when a control in force now will lift: full weight for 3 h, "not clear" for 9 h.
   const ahead = at - live.generated;
-  if (ahead < 9 * 3600) for (const [a, b, c] of per().cc) if (frac >= a && frac <= b) l = Math.max(l, ahead < 3 * 3600 ? c : 1);
+  if (ahead < 9 * 3600) for (const [a, b, c] of live.routes[id].cc) if (frac >= a && frac <= b) l = Math.max(l, ahead < 3 * 3600 ? c : 1);
   // Caltrans signs reporting ice or snow: never "clear" there for the same 9 hours.
-  if (ahead < 9 * 3600 && (per().ice || []).some(([a, b]) => frac >= a && frac <= b)) l = Math.max(l, 1);
-  if (ahead < 3 * 3600 && live.closures.some(c => c.r.includes(state.dest))) l = 3;
+  if (ahead < 9 * 3600 && (live.routes[id].ice || []).some(([a, b]) => frac >= a && frac <= b)) l = Math.max(l, 1);
+  if (ahead < 3 * 3600 && live.closures.some(c => c.r.includes(id))) l = 3;
   return l;
 }
 function trip(d) {
@@ -91,11 +91,12 @@ function plan() {
   return { trips, ok, best, end, low, day, set: new Set(good.map(t => t.d)) };
 }
 
-// Current speeds apply to a trip that starts now, so later departures get no traffic marks.
-const slowSpeed = (t, i) => {
-  const v = t && t.d === i0 && trafficFresh() ? (per().sp || [])[i] : 0;
+// Speeds are measured, never forecast: the map shows the latest ones and the legend says from when.
+const speedNow = (i, id = state.dest) => {
+  const v = trafficFresh() ? (live.routes[id].sp || [])[i] : 0;
   return v && v < 50 ? v : 0;
 };
+const slowSpeed = (t, i) => t && t.d === i0 ? speedNow(i) : 0;
 function slowMiles(t) {
   const s = per().s;
   return s.slice(1).reduce((sum, b, i) => slowSpeed(t, i) ? sum + Math.hypot((b[2] - s[i][2]) * 54, (b[3] - s[i][3]) * 69) : sum, 0);
@@ -119,9 +120,12 @@ const current = () => P.trips[(state.dep ?? P.best?.d ?? i0) - i0] || P.best;
 function renderHero() {
   const r = route();
   $('routeline').textContent = `San Francisco → ${r.name} · via ${r.via.filter(v => !v.startsWith('FR')).map(v => v.replace(' ', '-')).join(', ')} · ${Math.round(r.km / 1.609)} mi`;
-  const stale = age() > 2 * 3600;
-  $('stale').hidden = !stale;
-  if (stale) $('stale').textContent = `This snapshot is ${Math.round(age() / 3600)} h old. Road information may be wrong now. Check QuickMap before you go.`;
+  const notes = [];
+  if (age() > 2 * 3600) notes.push(`This data is ${Math.round(age() / 3600)} h old. Road information may be wrong now.`);
+  const names = { chains: 'chain control', closures: 'closures', signs: 'highway signs', incidents: 'incidents', traffic: 'traffic', outlook: 'weather warnings' };
+  if (live.missing.length) notes.push(`Not available: ${live.missing.map(m => names[m] || m).join(', ')}. Roads may be worse than shown.`);
+  $('stale').hidden = !notes.length;
+  $('stale').textContent = notes.length ? `${notes.join(' ')} Check QuickMap before you go.` : '';
   const b = P.best;
   if (!b) {
     $('headline').textContent = 'Forecast expired';
@@ -129,10 +133,10 @@ function renderHero() {
     $('nowline').replaceChildren();
     return;
   }
-  const isNow = b.d === i0, winEnd = P.end > b.d ? ` · good until about ${when(H[P.end])}` : '';
-  $('headline').textContent = P.low >= 3 ? `Wait if you can` : isNow ? (P.low >= 2 ? 'Least bad: leave now' : 'Good to leave now') : `Leave ${when(b.start)}`;
+  const isNow = b.d === i0, winEnd = P.end > b.d ? ` · same rating until about ${when(H[P.end])}` : '';
+  $('headline').textContent = P.low >= 3 ? `Wait if you can` : isNow ? (P.low >= 2 ? 'Least bad: leave now' : 'Best time: now') : `Best time: ${when(b.start)}`;
   $('subline').textContent = (P.low >= 3 ? `Every departure in this forecast meets ${LEVELS[3].say}. Least exposed: ${when(b.start)}. ` :
-    `Expect ${LEVELS[b.max].say} on the way${winEnd}. `) + `About ${hm(b.min)}${b.max >= 2 ? ', longer with chains' : ''}.` +
+    (b.max ? `Expect ${LEVELS[b.max].say} on the way${winEnd}. ` : `No hazard flagged for this drive${winEnd}. `)) + `About ${hm(b.min)}${b.max >= 2 ? ', longer with chains' : ''}.` +
     (per().cc.length && b.start - live.generated < 12 * 3600 ? ' Chain control is on now and may still be up: check before you go.' : '') +
     (P.day ? ` Prefer daylight? ${when(P.day.start)} (${LEVELS[P.day.max].word.toLowerCase()}).` : '');
   const t = trip(i0), pills = [];
@@ -157,7 +161,7 @@ function renderHours() {
       el('span', { class: 'day' }, head), t ? el('span', { class: 'sw l' + t.max }, LEVELS[t.max].sym) : el('span', { class: 'sw' }, '·'),
       el('span', {}, label));
     if (!t) b.disabled = true;
-    else b.onclick = () => { stop(); state.dep = d; state.t = d; state.p = null; renderHours(); renderPicked(); draw(); };
+    else b.onclick = () => { stop(); state.dep = d; state.t = d; state.p = null; state.mode = 'drive'; renderMapControls(); renderHours(); renderPicked(); draw(); };
     return b;
   }));
   $('legend').replaceChildren(...LEVELS.map((l, i) => el('li', {}, swatch(i), l.word)), el('li', {}, 'Outlined = best'));
@@ -176,10 +180,69 @@ function placeFracs() {
   }
   return out.sort((a, b) => a.f - b.f);
 }
+// A boxy electric SUV seen from the side, facing the direction of travel: 60 x 28 units, wheels resting at y = 28.
+const CAR = {
+  size: .9,
+  body: 'M3 22.5L2.4 9Q2.6 4 8 3.6H34.5L43.5 11.2L55 12.2Q58.4 12.8 58.4 16V21Q58.2 22.8 55.5 23H4.5Z',
+  trim: [
+    ['M6 3.8Q6.6 2 9 2H32.5Q34.6 2 35.8 3.8Z', '#12233a'],                              // roof
+    ['M6.2 5.8H14.2V11.2H5.8ZM16 5.8H24.6V11.2H16ZM26.4 5.8H34L40.4 11.2H26.4Z', '#2c4466'],   // glass
+    ['M5.5 23V19.5L9.5 14.6H18.5L22.5 19.5V23ZM37.5 23V19.5L41.5 14.6H50.5L54.5 19.5V23ZM22 20.4H38V23H22Z', '#12233a'],  // arches, rocker
+    ['M39.6 10.4H42.4V13H39.6Z', '#12233a'],                                            // mirror
+    ['M52.6 13.4H58V15.2H52.6Z', '#ffc733'],                                            // headlight bar
+  ],
+  wheels: [14, 46],
+};
+const WHEEL = [[6, '#12233a'], [3.2, '#dbe4ee'], [1.1, '#12233a']];
+function drawCar(x, y) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(CAR.size, CAR.size); ctx.translate(-30, -28);
+  const body = new Path2D(CAR.body), disc = (cx, r, fill) => { ctx.beginPath(); ctx.arc(cx, 22, r, 0, 7); ctx.fillStyle = fill; ctx.fill(); };
+  ctx.lineJoin = 'round'; ctx.lineWidth = 6; ctx.strokeStyle = '#fff'; ctx.stroke(body);
+  for (const cx of CAR.wheels) disc(cx, 7.6, '#fff');
+  ctx.lineWidth = 1.3; ctx.strokeStyle = '#12233a'; ctx.fillStyle = '#fff'; ctx.fill(body); ctx.stroke(body);
+  for (const [d, fill] of CAR.trim) { ctx.fillStyle = fill; ctx.fill(new Path2D(d)); }
+  for (const cx of CAR.wheels) for (const [r, fill] of WHEEL) disc(cx, r, fill);
+  ctx.restore();
+}
+const carSVG = () => `<path d="${CAR.body}" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round"/>` +
+  `<path d="${CAR.body}" fill="#fff" stroke="#12233a" stroke-width="1.3" stroke-linejoin="round"/>` +
+  CAR.trim.map(([d, fill]) => `<path d="${d}" fill="${fill}"/>`).join('') +
+  CAR.wheels.map(cx => WHEEL.map(([r, fill]) => `<circle cx="${cx}" cy="22" r="${r}" fill="${fill}"/>`).join('')).join('');
+
+// Elevation chart: road colors and the car follow whatever the map shows.
+let chart = null;
+function paintProfile(t, m, at) {
+  if (!chart || !t) return;
+  const { X, Y, VW, road, car, prof } = chart, s = per().s;
+  const lvAt = f => {
+    let k = 0, dist = 2;
+    s.forEach(([, frac], i) => { if (Math.abs(frac - f) < dist) { dist = Math.abs(frac - f); k = i; } });
+    return levelAt(s[k][0], s[k][1], m.at) ?? 0;
+  };
+  const runs = [];
+  prof.forEach((p, i) => {
+    if (!i) return;
+    const l = lvAt(p[0]), q = prof[i - 1];
+    if (!runs.length || runs.at(-1).l !== l) runs.push({ l, d: `M${X(q[1])},${Y(q[2])}` });
+    runs.at(-1).d += ` L${X(p[1])},${Y(p[2])}`;
+  });
+  const path = (d, stroke, width, dash) => `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linejoin="round"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
+  road.innerHTML = runs.map(r => path(r.d, 'var(--ink)', 9)).join('') + runs.map(r => path(r.d, `var(--l${r.l})`, 6) +
+    (r.l === 1 ? path(r.d, 'var(--ink)', 6, '3 8') : r.l === 3 ? path(r.d, '#fff', 2.5, '1.5 6') : '')).join('');
+
+  car.style.display = at === undefined ? 'none' : '';
+  if (at === undefined) return;
+  const i = Math.max(1, prof.findIndex(p => p[0] >= at)), a = prof[i - 1], b = prof[i] || a;
+  const u = Math.min(1, Math.max(0, (at - a[0]) / (b[0] - a[0] || 1)));
+  const x = Math.min(VW - 29, Math.max(29, X(a[1] + u * (b[1] - a[1])))), y = Y(a[2] + u * (b[2] - a[2]));
+  car.setAttribute('transform', `translate(${x} ${y - 3}) scale(${CAR.size}) translate(-30 -28)`);
+}
+
 function renderPicked() {
   const t = current(), svg = $('profile');
   svg.replaceChildren();
-  if (!t) { $('picked').textContent = ''; return; }
+  if (!t) { $('picked').textContent = $('depchip').textContent = ''; return; }
+  $('depchip').textContent = `leaving ${t.d === i0 ? 'now' : when(t.start)}`;
   const r = route(), prof = r.prof, total = prof.at(-1)[1];
   const top = Math.max(2400, ...prof.map(p => p[2]));
   const VW = Math.max(300, Math.round(svg.clientWidth || 900)), narrow = VW < 560;
@@ -193,24 +256,7 @@ function renderPicked() {
     return n;
   };
   S('path', { d: `M${X(0)},150 ` + prof.map(p => `L${X(p[1])},${Y(p[2])}`).join(' ') + ` L${X(total)},150Z`, fill: 'var(--r3)', opacity: .35 });
-  const lvAt = f => {
-    let k = 0, dist = 2;
-    per().s.forEach(([, frac], i) => { if (Math.abs(frac - f) < dist) { dist = Math.abs(frac - f); k = i; } });
-    return t.levels[k];
-  };
-  const runs = [];
-  prof.forEach((p, i) => {
-    if (!i) return;
-    const l = lvAt(p[0]), q = prof[i - 1];
-    if (!runs.length || runs.at(-1).l !== l) runs.push({ l, d: `M${X(q[1])},${Y(q[2])}` });
-    runs.at(-1).d += ` L${X(p[1])},${Y(p[2])}`;
-  });
-  for (const run of runs) S('path', { d: run.d, fill: 'none', stroke: 'var(--ink)', 'stroke-width': 9, 'stroke-linejoin': 'round' });
-  for (const run of runs) {
-    S('path', { d: run.d, fill: 'none', stroke: `var(--l${run.l})`, 'stroke-width': 6, 'stroke-linejoin': 'round' });
-    if (run.l === 1) S('path', { d: run.d, fill: 'none', stroke: 'var(--ink)', 'stroke-width': 6, 'stroke-dasharray': '3 8' });
-    if (run.l === 3) S('path', { d: run.d, fill: 'none', stroke: '#fff', 'stroke-width': 2.5, 'stroke-dasharray': '1.5 6' });
-  }
+  const road = S('g', {});
   const atFrac = f => prof.reduce((a, b) => Math.abs(b[0] - f) < Math.abs(a[0] - f) ? b : a);
   S('text', { x: 6, y: 172 }, 'SF'); S('text', { x: 6, y: 192, class: 'mu' }, fTime.format(t.start * 1000));
   S('text', { x: VW - 6, y: 172, 'text-anchor': 'end' }, r.name);
@@ -223,9 +269,13 @@ function renderPicked() {
     used.push(x);
     S('line', { x1: x, y1: Y(p[2]) - 8, x2: x, y2: Y(p[2]) - 20, stroke: 'var(--mu)', 'stroke-width': 1.5 });
     S('text', { x, y: Y(p[2]) - 25, 'text-anchor': 'middle', class: 'mu' }, p[2] < 100 ? pl.name : `${pl.name} ${(Math.round(p[2] * 3.281 / 100) * 100).toLocaleString('en-US')} ft`);
-    S('text', { x, y: 192, 'text-anchor': 'middle', class: 'mu' }, fTime.format((t.start + pl.f * t.min * 60) * 1000));
+    // no time label where it would run into the departure or arrival time
+    if (x > 90 && x < VW - 130) S('text', { x, y: 192, 'text-anchor': 'middle', class: 'mu' }, fTime.format((t.start + pl.f * t.min * 60) * 1000));
   }
-  $('picked').textContent = `Leaving ${t.d === i0 ? 'now' : when(t.start)}, arriving about ${fDay.format((t.start + t.min * 60) * 1000)} ${fTime.format((t.start + t.min * 60) * 1000)}: ${LEVELS[t.max].word.toLowerCase()}${t.max ? ` on ${Math.max(1, Math.round(t.levels.filter(l => l === t.max).length / t.levels.length * 100))}% of the way` : ' all the way'}.`;
+  const car = S('g', {});
+  car.innerHTML = carSVG();
+  chart = { X, Y, VW, road, car, prof };
+  $('picked').textContent = `Leaving ${t.d === i0 ? 'now' : when(t.start)}, arriving about ${fDay.format((t.start + t.min * 60) * 1000)} ${fTime.format((t.start + t.min * 60) * 1000)}: ${LEVELS[t.max].word.toLowerCase()}${t.max ? ` on ${Math.max(1, Math.round(t.levels.filter(l => l === t.max).length / t.levels.length * 100))}% of the way` : ''}.`;
   if (t.d === i0 && trafficFresh()) {
     const mi = slowMiles(t);
     $('picked').textContent += mi ? ` Slow right now on about ${Math.max(1, Math.round(mi))} mi.` : ' No slow stretches right now where there are sensors.';
@@ -284,22 +334,20 @@ function line(points, width, color, dash = []) {
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 let hits = [];
 
-function segments() {                              // route polyline cut at the 5 km samples
-  const r = route(), s = per().s;
+function segments(id) {                            // route polyline cut at the 5 km samples
+  const r = geo.routes.find(x => x.id === id), s = live.routes[id].s;
   return s.slice(1).map((b, i) => {
     const a = s[i];
     const mid = r.pts.filter(p => p[2] > a[1] && p[2] < b[1]).map(p => [p[0], p[1]]);
-    return { i, a, b, path: [[a[2], a[3]], ...mid, [b[2], b[3]]] };
+    return { id, i, a, b, path: [[a[2], a[3]], ...mid, [b[2], b[3]]] };
   });
 }
-// The one clock the map shows. Radar, road colors and markers all follow it.
-// On your drive it is the time you are at the ring; until you move it, that is the worst stretch.
+
+// The time the map and chart show: the car's moment on your drive, or the hour on the slider.
 function moment(t) {
   const hourOf = at => Math.min(N - 1, Math.max(0, Math.floor((at - H[0]) / 3600)));
-  if (state.mode === 'time') return { at: Math.max(H[state.t], nowS()), frame: state.t };
-  if (state.mode === 'traffic' || !t) return { at: nowS(), frame: i0 };
-  const p = state.p ?? (t.max ? per().s[t.levels.indexOf(t.max)][1] : 1);
-  const at = t.start + p * t.min * 60;
+  if (state.mode === 'time' || !t) { const at = Math.max(H[state.t], nowS()); return { at, frame: state.t }; }
+  const p = state.p ?? 0, at = t.start + p * t.min * 60;
   return { at, frame: hourOf(at), p };
 }
 function draw() {
@@ -314,32 +362,30 @@ function draw() {
     ctx.fillStyle = css('--water'); ctx.fill();
   }
   line([pt(-120, 39.65), pt(-120, 39), pt(-119.55, 38.69)], 1.5, 'rgba(110,125,140,.8)', [6, 5]);
-  const t = current(), m = moment(t);
+  const t = current(), m = moment(t), driving = state.mode === 'drive' && !!t;
   if (state.radar) { paintRadar(m.frame); ctx.globalAlpha = .6; ctx.drawImage(rc, sx(0), sy(0), IW * view.z, IH * view.z); ctx.globalAlpha = 1; }
 
-  for (const r of geo.routes) if (r.id !== state.dest) line(r.pts.map(p => pt(p[0], p[1])), 2.5, 'rgba(90,105,125,.55)');
-  const segs = segments(), ink = '#12233a';
-  const slow = state.mode === 'arrive' ? segs.filter(s => slowSpeed(t, s.i)) : [];
-  for (const s of slow) line(s.path.map(p => pt(...p)), 22, css('--slow'), slowSpeed(t, s.i) < 30 ? [] : [3, 5]);
-  for (const s of segs) line(s.path.map(p => pt(...p)), 10, dark.matches ? '#cfd9e4' : ink);
-  for (const s of segs) {
-    const path = s.path.map(p => pt(...p));
-    if (state.mode === 'traffic') {
-      const v = trafficFresh() ? (per().sp || [])[s.i] : 0;
-      if (!v) line(path, 6, '#c3ccd6', [3, 6]);
-      else if (v >= 50) line(path, 6, '#fff');
-      else if (v >= 30) line(path, 7, '#e69f00');
-      else line(path, 8, '#b04a00');
-    } else {
-      const lv = state.mode === 'arrive' && t ? t.levels[s.i + 1] : levelAt(s.b[0], s.b[1], m.at) ?? 0;
-      line(path, 6.5, ['#d6ebfd', '#e69f00', '#0b5fad', '#14181d'][lv]);
-      if (lv === 1) line(path, 6.5, ink, [3, 7]);
-      if (lv === 3) line(path, 2.5, '#fff', [2, 6]);
+  // Every road shows the same things in both views; on your drive the chosen route is drawn heavier.
+  const ink = '#12233a';
+  const ids = geo.routes.map(r => r.id).filter(id => live.routes[id]).sort((a, b) => (a === state.dest) - (b === state.dest));
+  const roads = ids.map(id => ({ segs: segments(id), main: !driving || id === state.dest }));
+  const segs = roads.flatMap(r => r.segs);
+  const slowAt = s => speedNow(s.i, s.id);
+  const slow = segs.filter(slowAt);
+  for (const s of slow) line(s.path.map(p => pt(...p)), 20, css('--slow'), slowAt(s) < 30 ? [] : [3, 5]);
+  for (const road of roads) {
+    const [outer, inner] = road.main ? [10, 6.5] : [7, 4];
+    for (const s of road.segs) line(s.path.map(p => pt(...p)), outer, dark.matches ? '#cfd9e4' : ink);
+    for (const s of road.segs) {
+      const path = s.path.map(p => pt(...p)), lv = levelAt(s.b[0], s.b[1], m.at, s.id) ?? 0;
+      line(path, inner, ['#d6ebfd', '#e69f00', '#0b5fad', '#14181d'][lv]);
+      if (lv === 1) line(path, inner, ink, [3, 7]);
+      if (lv === 3) line(path, inner * .38, '#fff', [2, 6]);
     }
   }
 
   hits = [];
-  const fresh = m.at - live.generated < 3 * 3600;  // reports say nothing about later hours
+  // Road reports stay on the map in every view; the legend says when they were pulled.
   const marker = (lon, lat, shape, fill, label, info) => {
     const [x, y] = pt(lon, lat);
     ctx.beginPath();
@@ -350,8 +396,8 @@ function draw() {
     if (label) { ctx.fillStyle = ink; ctx.font = 'bold 9px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, x, y + (shape === 'tri' ? 2 : .5)); }
     hits.push({ x, y, info });
   };
-  if (fresh && state.signs) for (const s of live.signs) marker(s.lon, s.lat, 'dia', '#fff', '', `Sign, ${s.name}: ${s.text}`);
-  if (fresh && state.chains) {
+  if (state.signs) for (const s of live.signs) marker(s.lon, s.lat, 'dia', '#fff', '', `Sign, ${s.name}: ${s.text}`);
+  if (state.chains) {
     let drawn = [];
     for (const c of live.chains) {
       const p = pt(c.lon, c.lat);
@@ -360,24 +406,25 @@ function draw() {
       marker(c.lon, c.lat, 'sq', '#fff', c.status.replace('-', ''), `${c.status} chain control at ${c.name} (${c.hw} ${c.dir}bound)`);
     }
   }
-  if (fresh && state.incidents) for (const c of live.incidents) marker(c.lon, c.lat, 'tri', '#e69f00', '!', `${c.kind}: ${c.where}, reported ${c.time}`);
+  if (state.incidents) for (const c of live.incidents) marker(c.lon, c.lat, 'tri', '#e69f00', '!', `${c.kind}: ${c.where}, reported ${c.time}`);
   for (const c of live.closures) marker(c.lon, c.lat, 'sq', '#14181d', '', `${c.hw} closed at ${c.name}`);
 
-  // you, at the time shown
-  if (m.p !== undefined) {
-    const p = route().pts.reduce((a, b) => Math.abs(b[2] - m.p) < Math.abs(a[2] - m.p) ? b : a);
+  const carAt = driving ? m.p : undefined;
+  if (carAt !== undefined) {
+    const p = route().pts.reduce((a, b) => Math.abs(b[2] - carAt) < Math.abs(a[2] - carAt) ? b : a);
     const [x, y] = pt(p[0], p[1]);
-    ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = ink; ctx.stroke();
+    drawCar(x, y - 3);
   }
+  paintProfile(t, m, carAt);
   const runs = [];
-  for (const s of slow) runs.at(-1)?.at(-1).i === s.i - 1 ? runs.at(-1).push(s) : runs.push([s]);
+  for (const s of slow) runs.at(-1)?.at(-1).id === s.id && runs.at(-1).at(-1).i === s.i - 1 ? runs.at(-1).push(s) : runs.push([s]);
   ctx.font = '700 11px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const tagged = [];
   for (const run of runs.sort((a, b) => b.length - a.length)) {
     const mid = run[Math.floor(run.length / 2)], [x, y] = pt((mid.a[2] + mid.b[2]) / 2, (mid.a[3] + mid.b[3]) / 2);
     if (tagged.length === 3 || tagged.some(q => Math.hypot(q[0] - x, q[1] - y) < 60)) continue;
     tagged.push([x, y]);
-    const text = `${Math.min(...run.map(s => slowSpeed(t, s.i)))} mph`, width = ctx.measureText(text).width + 12;
+    const text = `${Math.min(...run.map(slowAt))} mph${m.at - nowS() > 3600 ? ' now' : ''}`, width = ctx.measureText(text).width + 12;
     ctx.beginPath(); ctx.rect(x - width / 2, y + 14, width, 18); ctx.fillStyle = '#fff'; ctx.fill();
     ctx.lineWidth = 1.5; ctx.strokeStyle = ink; ctx.stroke(); ctx.fillStyle = ink; ctx.fillText(text, x, y + 23);
   }
@@ -397,23 +444,21 @@ function draw() {
   showClock(t, m);
 }
 function showClock(t, m) {
-  const clock = at => `${fDay.format(at * 1000)} ${fTime.format(at * 1000)}`;
-  const slider = $('time'), drive = m.p !== undefined;
-  $('play').parentElement.hidden = state.mode === 'traffic';
-  slider.min = drive ? 0 : i0; slider.max = drive ? 100 : N - 1;
-  slider.value = drive ? Math.round(m.p * 100) : state.t;
-  $('timelabel').textContent = drive ? clock(m.at) : state.t === i0 ? 'Now' : when(H[state.t]);
-  $('modenote').textContent = drive
-    ? `Leaving ${t.d === i0 ? 'now' : when(t.start)}: each stretch is colored for the time you reach it. The ring is you at ${clock(m.at)}, and the radar shows that time. Slide to drive along.`
-    : state.mode === 'time' ? `One moment for the whole map: road colors and radar both show ${state.t === i0 ? 'now' : when(H[state.t])}, whenever you leave. Slide through the hours.`
-    : state.mode === 'traffic' ? (trafficFresh() ? 'Speeds measured by Caltrans road sensors now. This is not a forecast.' : 'The traffic readings are too old to show. Refresh the data.')
-    : 'This forecast no longer covers a drive.';
+  const driving = state.mode === 'drive' && !!t, slider = $('time');
+  $('play').textContent = playLabel();
+  slider.min = driving ? 0 : i0; slider.max = driving ? 100 : N - 1;
+  slider.value = driving ? Math.round(m.p * 100) : state.t;
+  $('timelabel').textContent = `${fDate.format(m.at * 1000)} · ${fTime.format(m.at * 1000)}`;
+  for (const id of ['drivehead', 'profile', 'links']) $(id).style.display = driving ? '' : 'none';
+  // Midnight marks under the time-of-day slider.
+  $('ticks').replaceChildren(...(driving ? [] : H.map((at, k) => k > i0 && k < N - 1 && +fH24.format(at * 1000) === 0 ?
+    el('span', { style: `left:${(k - i0) / (N - 1 - i0) * 100}%` }, fDay.format(at * 1000)) : null).filter(Boolean)));
 }
 
 function renderMapControls() {
   for (const b of $('colorMode').children) {
     b.setAttribute('aria-pressed', String(b.dataset.v === state.mode));
-    b.onclick = () => { stop(); state.mode = b.dataset.v; renderMapControls(); draw(); };
+    b.onclick = () => { stop(); if (b.dataset.v !== state.mode) { state.mode = b.dataset.v; state.t = i0; } renderMapControls(); draw(); };
   }
   $('layers').replaceChildren(...[['radar', 'Forecast radar'], ['chains', '□ Chain control'], ['incidents', '△ Incidents'], ['signs', '◇ Road signs']].map(([k, name]) => {
     const b = el('button', { 'aria-pressed': String(state[k]) }, name);
@@ -421,14 +466,14 @@ function renderMapControls() {
     return b;
   }));
   const box = c => el('span', { class: 'box', style: `background:${c}` });
-  const items = state.mode === 'traffic'
-    ? [[box('#fff'), '50 mph and up'], [box('#e69f00'), '30 to 50 mph'], [box('#b04a00'), 'under 30 mph'], [box('#c3ccd6'), 'no sensor (dotted)']]
-    : LEVELS.map((l, i) => [swatch(i), l.word]);
-  if (state.mode === 'arrive') items.push([el('span', { class: 'ring' }), 'You, at the time shown']);
-  if (state.mode === 'arrive') items.push([box('repeating-linear-gradient(90deg,var(--slow) 0 3px,transparent 3px 6px)'), 'Slow now, under 50 mph (solid under 30). Shown when leaving now']);
+  const items = LEVELS.map((l, i) => [swatch(i), l.word]);
+  // The legend is the same in every view.
+  items.push([box('repeating-linear-gradient(90deg,var(--slow) 0 3px,transparent 3px 6px)'),
+    trafficFresh() ? 'Slow traffic, under 50 mph (solid under 30)' : 'Slow traffic: no current data']);
   if (state.radar) items.push([box('linear-gradient(90deg,#b2cdfa,#3a4cb8)'), 'Snow, light to heavy'],
     [box('linear-gradient(90deg,#f5e4a6,#9c6c18)'), 'Rain, light to heavy'], [box('#b082d6'), 'Sleet or freezing rain']);
-  $('maplegend').replaceChildren(...items.map(([a, b]) => el('li', {}, a, b)));
+  const asOf = `${fDay.format(live.generated * 1000)} ${fTime.format(live.generated * 1000)}`;
+  $('maplegend').replaceChildren(...items.map(([a, b]) => el('li', {}, a, b)), el('li', {}, `Traffic, chain control, incidents and signs: as of ${asOf}, not a forecast`));
 }
 
 const pointers = new Map();
@@ -474,13 +519,13 @@ $('vtrip').onclick = fitTrip;
 $('vmtn').onclick = fitPasses;
 
 let timer = null;
-function stop() { clearInterval(timer); timer = null; $('play').textContent = '▶'; }
+const playLabel = () => timer ? '❚❚ Pause' : state.mode === 'drive' ? '▶ Preview drive' : '▶ Play forecast';
+function stop() { clearInterval(timer); timer = null; $('play').textContent = playLabel(); }
 $('play').onclick = () => {
   if (timer) return stop();
-  const drive = state.mode === 'arrive';
+  const drive = state.mode === 'drive';
   if (drive && !(state.p < 1)) state.p = 0;       // from the start, or again after arriving
   if (!drive && state.t >= N - 1) state.t = i0;
-  $('play').textContent = '❚❚';
   timer = setInterval(() => {
     if (drive ? state.p >= 1 : state.t >= N - 1) return stop();
     if (drive) state.p = Math.min(1, state.p + .02); else state.t++;
@@ -490,7 +535,7 @@ $('play').onclick = () => {
 };
 $('time').oninput = e => {
   stop();
-  if (state.mode === 'arrive') state.p = e.target.value / 100; else state.t = +e.target.value;
+  if (state.mode === 'drive') state.p = e.target.value / 100; else state.t = +e.target.value;
   draw();
 };
 
@@ -542,12 +587,35 @@ function renderRoad() {
     ...block('Highway signs', signs.map(s => `${s.name}: ${s.text}`), gone('signs') || 'No road messages.'),
     el('p', { class: 'eyebrow' }, `Snapshot of ${fDay.format(live.generated * 1000)} ${fTime.format(live.generated * 1000)} Pacific.`));
 }
+// A rough road guess from the National Weather Service wording and temperature. Not the hourly rules.
+function guess(p, snowedBefore) {
+  const s = `${p.short} ${p.text}`.toLowerCase(), inches = Math.max(0, ...[...s.matchAll(/(\d+) inches/g)].map(x => +x[1]));
+  if (/heavy snow|blizzard/.test(s) || (/snow/.test(s) && inches >= 8)) return 3;
+  if (/snow|sleet|freezing rain|wintry/.test(s)) return 2;
+  return p.temp <= 32 || (snowedBefore && p.temp <= 36) ? 1 : 0;
+}
+const WORDS = ['Nothing flagged', 'Icy spots possible', 'Chains possible', 'Closure possible'];
 function renderWeek() {
-  const w = live.outlook[PASS[state.dest] ?? 0];
-  if (!w) { $('week').replaceChildren('Outlook unavailable.'); return; }
-  $('weektitle').textContent = `Week ahead at ${w.name}`;
-  $('week').replaceChildren(...w.days.map(d => el('div', { class: 'wd', title: d.text },
-    el('b', {}, d.name), el('div', { class: 'now' }, weatherIcon(d.short, /night/i.test(d.name)), el('span', { class: 't' }, `${d.temp}°F`)), el('div', {}, d.short))));
+  const w = live.outlook[PASS[state.dest] ?? 0], after = H[N - 1] + 3600;
+  if (!w || !w.days[0]?.start) { $('week').replaceChildren('Outlook unavailable.'); return; }
+  $('weektitle').textContent = `Outlook from ${when(after)} at ${w.name}`;
+  let snowed = false;
+  const days = new Map();
+  for (const p of w.days) {
+    const at = Date.parse(p.start) / 1000, level = guess(p, snowed);
+    snowed = level >= 2;
+    if (at + 12 * 3600 <= after) continue;       // already covered hour by hour above
+    const key = fDate.format(at * 1000);
+    if (!days.has(key)) days.set(key, []);
+    days.get(key).push({ ...p, level, night: /night|evening/i.test(p.name) || +fH24.format(at * 1000) >= 18 });
+  }
+  $('week').replaceChildren(...[...days].map(([date, parts]) => {
+    const level = Math.max(...parts.map(p => p.level));
+    return el('div', { class: 'wd', title: parts.map(p => `${p.name}: ${p.text}`).join('\n') },
+      el('b', {}, date),
+      ...parts.map(p => el('div', { class: 'now' }, weatherIcon(p.short, p.night), el('span', { class: 't' }, `${p.temp}°`), el('span', {}, p.night ? 'night' : 'day'))),
+      el('div', { class: 'road' }, swatch(level), el('span', {}, WORDS[level])));
+  }));
 }
 
 function renderAll() {
@@ -561,7 +629,7 @@ function renderAll() {
 const hot = window.claude?.hot;
 hot?.snapshot(() => ({ dest: state.dest, mode: state.mode }));
 const start = saved => {
-  if (saved?.dest) Object.assign(state, { dest: saved.dest, mode: saved.mode });
+  if (saved?.dest) Object.assign(state, { dest: saved.dest, mode: saved.mode === 'time' ? 'time' : 'drive' });
   renderAll(); loadTerrain(); fitTrip();
 };
 hot?.ready ? hot.ready(start) : start(hot?.data);

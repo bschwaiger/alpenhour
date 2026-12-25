@@ -3,6 +3,7 @@
 **Pick your hour to the mountains.** See when to drive from San Francisco to Donner Lake, Truckee, Lake Tahoe, Kirkwood or Bear Valley, with road conditions hour by hour, marked by color, shape and word.
 
 - A departure planner for the next two days
+- A preview of your drive, or of conditions at any hour, and an outlook for the days after
 - A map with forecast radar, chain control, CHP incidents and highway signs
 - Slow stretches from measured traffic speeds
 - An elevation profile colored by road conditions
@@ -27,8 +28,12 @@ Alpenhour is unofficial and is not affiliated with Caltrans, CHP or NOAA. Check 
 
 ## Data
 
-Weather from NOAA HRRR and the National Weather Service. Road data from Caltrans (CWWP2 and PeMS) and CHP. Routes and lake outline © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL), via OSRM. Terrain from Mapzen Terrain Tiles on AWS (USGS 3DEP, SRTM, ETOPO1).
+Weather is derived from NOAA HRRR model data, with forecasts and alerts from the National Weather Service; Alpenhour is not a NOAA product. Road data comes from Caltrans (CWWP2 and PeMS) and CHP.
+
+Routes and lake outline contain information from [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors, computed with OSRM. The file `app/data/geo.json` is available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
+
+Terrain: United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey; ETOPO1 courtesy of DOC/NOAA/NESDIS/NCEI; tiles by Mapzen through AWS Terrain Tiles ([full attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)).
 
 ## License
 
-The code is released under the MIT License. Map data keeps its own licenses, listed above.
+The code is released under the MIT License, which does not cover the data: map, terrain and government data keep their own terms, listed above. There is no warranty, and road ratings are estimates.
