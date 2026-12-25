@@ -40,3 +40,32 @@ jobs:
           command: deploy
       # Last on purpose: the site is already updated, a broken road feed still turns the run red.
       - run: python tools/checkfeeds.py
+
+  # One snapshot an hour on the branch "history", to check the ratings against what happened.
+  # A separate job with no installed packages: only it may write to the repository.
+  record:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - name: Append this hour's snapshot
+        run: |
+          curl -fsS --retry 3 "https://ah.snowbreeze.workers.dev/data/live.json?record=$GITHUB_RUN_ID" -o /tmp/live.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch -q origin history 2>/dev/null; then
+            git worktree add -q /tmp/history FETCH_HEAD
+          else
+            git worktree add -q --detach /tmp/history
+            git -C /tmp/history checkout -q --orphan history
+            git -C /tmp/history rm -rqf .
+          fi
+          python3 tools/record.py /tmp/live.json /tmp/history
+          cd /tmp/history
+          git add -A
+          git diff --cached --quiet && exit 0
+          git commit -qm "snapshot"
+          git push -q origin HEAD:history

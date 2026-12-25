@@ -22,6 +22,10 @@ The first run installs what it needs into the project folder. Each run downloads
 
 With Claude Code, you can simply ask: "Set this up and run it."
 
+## History
+
+The publishing job saves one snapshot an hour of the ratings, chain controls, closures and measured speeds to the branch `history`, to check the ratings against what happened.
+
 ## Before you drive
 
 Alpenhour is unofficial and is not affiliated with Caltrans, CHP or NOAA. Check [Caltrans QuickMap](https://quickmap.dot.ca.gov/) and obey posted signs.
