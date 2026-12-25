@@ -134,7 +134,7 @@ function renderHero() {
     return;
   }
   const isNow = b.d === i0, winEnd = P.end > b.d ? ` · same rating until about ${when(H[P.end])}` : '';
-  $('headline').textContent = P.low >= 3 ? `Wait if you can` : isNow ? (P.low >= 2 ? 'Least bad: leave now' : 'Best time: now') : `Best time: ${when(b.start)}`;
+  $('headline').textContent = P.low >= 3 ? `Wait if you can` : `Least flagged: ${isNow ? 'now' : when(b.start)}`;
   $('subline').textContent = (P.low >= 3 ? `Every departure in this forecast meets ${LEVELS[3].say}. Least exposed: ${when(b.start)}. ` :
     (b.max ? `Expect ${LEVELS[b.max].say} on the way${winEnd}. ` : `No hazard flagged for this drive${winEnd}. `)) + `About ${hm(b.min)}${b.max >= 2 ? ', longer with chains' : ''}.` +
     (per().cc.length && b.start - live.generated < 12 * 3600 ? ' Chain control is on now and may still be up: check before you go.' : '') +
@@ -164,7 +164,7 @@ function renderHours() {
     else b.onclick = () => { stop(); state.dep = d; state.t = d; state.p = null; state.mode = 'drive'; renderMapControls(); renderHours(); renderPicked(); draw(); };
     return b;
   }));
-  $('legend').replaceChildren(...LEVELS.map((l, i) => el('li', {}, swatch(i), l.word)), el('li', {}, 'Outlined = best'));
+  $('legend').replaceChildren(...LEVELS.map((l, i) => el('li', {}, swatch(i), l.word)), el('li', {}, 'Outlined = least flagged'));
 }
 
 /* ---------- elevation profile ---------- */

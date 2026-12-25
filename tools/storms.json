@@ -1,0 +1,613 @@
+[
+ {
+  "id": "2020-12-13-chains",
+  "window_start": "2020-12-12T16:00:00-08:00",
+  "window_end": "2020-12-15T00:00:00-08:00",
+  "roads": {
+   "I-80": {
+    "closures": [],
+    "chain_control_only": true
+   },
+   "US-50": {
+    "closures": [],
+    "chain_control_only": true
+   }
+  }
+ },
+ {
+  "id": "2021-01-28",
+  "window_start": "2021-01-26T10:00:00-08:00",
+  "window_end": "2021-01-30T00:00:00-08:00",
+  "roads": {
+   "I-80": {
+    "closures": [
+     {
+      "from": "2021-01-28T13:38:00-08:00",
+      "to": null,
+      "cause": "weather/conditions (spinouts, whiteout)",
+      "direction": "both",
+      "source_url": "https://www.cbsnews.com/sacramento/news/storm-watch-wintry-blast-rain-ice-wind-snow-updates/"
+     }
+    ],
+    "chain_control_only": false
+   },
+   "US-50": {
+    "closures": [
+     {
+      "from": "2021-01-28T21:26:00-08:00",
+      "to": "2021-01-28T21:30:00-08:00",
+      "cause": "avalanche control",
+      "brief": true,
+      "direction": "unknown",
+      "source_url": "https://www.cbsnews.com/sacramento/news/storm-watch-wintry-blast-rain-ice-wind-snow-updates/"
+     }
+    ],
+    "chain_control_only": true
+   }
+  }
+ },
+ {
+  "id": "2021-12-14",
+  "window_start": "2021-12-12T12:00:00-08:00",
+  "window_end": "2021-12-15T00:00:00-08:00",
+  "roads": {
+   "I-80": {
+    "closures": [
+     {
+      "from": null,
+      "to": "2021-12-14T07:00:00-08:00",
+      "cause": "weather/conditions (downed power lines, whiteout)",
+      "direction": "both",
+      "source_url": "https://www.cbsnews.com/sacramento/news/norcal-snowstorm-colfax-i-80-hwy-50-closed/",
+      "to_source_url": "https://www.cbsnews.com/sacramento/news/norcal-snowstorm-colfax-i-80-hwy-50-closed/"
+     }
+    ],
+    "chain_control_only": false
+   },
+   "US-50": {
+    "closures": [
+     {
+      "from": null,
+      "to": "2021-12-14T09:30:00-08:00",
+      "cause": "avalanche control",
+      "direction": "both",
+      "source_url": "https://www.cbsnews.com/sacramento/news/norcal-snowstorm-colfax-i-80-hwy-50-closed/",
+      "to_source_url": "https://www.cbsnews.com/sacramento/news/norcal-snowstorm-colfax-i-80-hwy-50-closed/"
+     }
+    ],
+    "chain_control_only": false
+   }
+  }
+ },
+ {
+  "id": "2021-12-26",
+  "window_start": "2021-12-24T12:00:00-08:00",
+  "window_end": "2021-12-30T00:00:00-08:00",
+  "roads": {
+   "I-80": {
+    "closures": [
+     {
+      "from": null,
+      "to": "2021-12-28T14:57:00-08:00",
+      "closed_by": "2021-12-26T07:55:00-08:00",
+      "cause": "weather/conditions (whiteout, heavy snow, downed trees and power lines)",
+      "direction": "eastbound",
+      "source_url": "https://www.tahoedailytribune.com/news/holiday-hangover-mtn-passes-resorts-closed-due-to-blizzard-conditions-2-feet-of-snow-overnight/",
+      "to_source_url": "https://yubanet.com/regional/now1221/"
+     },
+     {
+      "from": null,
+      "to": "2021-12-28T22:30:00-08:00",
+      "closed_by": "2021-12-26T07:55:00-08:00",
+      "cause": "weather/conditions",
+      "direction": "westbound",
+      "source_url": "https://southtahoenow.com/story/12/26/2021/caltrans-closes-i-80-whole-day-sunday-will-reassess-monday-no-word-us-50",
+      "to_source_url": "https://www.kolotv.com/2021/12/27/interstate-80-us-395-closed-by-winter-conditions/",
+      "closed_by_source_url": "https://www.tahoedailytribune.com/news/holiday-hangover-mtn-passes-resorts-closed-due-to-blizzard-conditions-2-feet-of-snow-overnight/"
+     }
+    ],
+    "chain_control_only": false
+   },
+   "US-50": {
+    "closures": [
+     {
+      "from": null,
+      "to": "2021-12-27T20:42:00-08:00",
+      "closed_by": "2021-12-26T07:55:00-08:00",
+      "cause": "weather/conditions (heavy snow, whiteout)",
+      "direction": "both",
+      "source_url": "https://southtahoenow.com/story/12/26/2021/caltrans-closes-i-80-whole-day-sunday-will-reassess-monday-no-word-us-50",
+      "to_source_url": "https://www.tahoedailytribune.com/news/echo-summit-hwy-50-now-open/",
+      "closed_by_source_url": "https://www.tahoedailytribune.com/news/holiday-hangover-mtn-passes-resorts-closed-due-to-blizzard-conditions-2-feet-of-snow-overnight/"
+     },
+     {
+      "from": null,
+      "to": "2021-12-28T10:00:00-08:00",
+      "closed_by": "2021-12-28T09:23:00-08:00",
+      "cause": "crash/spinouts (jackknifed semi)",
+      "direction": "both",
+      "source_url": "https://www.cbsnews.com/sacramento/news/i80-way-50-reopened-sierra-snow-delays/",
+      "to_source_url": "https://southtahoenow.com/story/12/28/2021/i-80-partially-reopens-some-eastbound-traffic",
+      "closed_by_source_url": "https://yubanet.com/regional/now1221/"
+     }
+    ],
+    "chain_control_only": false
+   }
+  }
+ },
+ {
+  "id": "2022-04-14-chains",
+  "window_start": "2022-04-14T06:00:00-07:00",
+  "window_end": "2022-04-15T19:00:00-07:00",
+  "roads": {
+   "I-80": {
+    "closures": [
+     {
+      "from": null,
+      "to": null,
+      "cause": "unclear (bus abandoned in the snow)",
+      "brief": "duration unknown",
+      "direction": "westbound",
+      "source_url": "https://www.cbsnews.com/sacramento/news/spring-storm-impacts-travel-on-sierra-highways/"
+     }
+    ],
+    "chain_control_only": false
+   },
+   "US-50": {
+    "closures": [],
+    "chain_control_only": true
+   }
+  }
+ },
+ {
+  "id": "2023-02-27",
+  "window_start": "2023-02-26T12:00:00-08:00",
+  "window_end": "2023-03-02T12:00:00-08:00",
+  "roads": {
+   "I-80": {
+    "closures": [
+     {
+      "from": "2023-02-27T11:00:00-08:00",
+      "to": "2023-03-01T16:14:00-08:00",
+      "cause": "weather/conditions (zero visibility, snow)",
+      "direction": "eastbound",
+      "source_url": "https://www.kcra.com/article/northern-california-forecast-timeline-winds-sierra-snow-lower-elevation-sacramento-feb-23/43041919",
+      "to_source_url": "https://www.kcra.com/article/northern-california-forecast-timeline-winds-sierra-snow-lower-elevation-sacramento-feb-23/43041919"
+     },
+     {
+      "from": "2023-02-27T11:00:00-08:00",
+      "to": "2023-03-01T22:08:00-08:00",
+      "cause": "weather/conditions (zero visibility, snow)",
+      "direction": "westbound",
+      "source_url": "https://www.kcra.com/article/northern-california-forecast-timeline-winds-sierra-snow-lower-elevation-sacramento-feb-23/43041919",
+      "to_source_url": "https://www.kcra.com/article/northern-california-forecast-timeline-winds-sierra-snow-lower-elevation-sacramento-feb-23/43041919"
+     }
+    ],
+    "chain_control_only": false
+   },
+   "US-50": {
+    "closures": [
+     {
+      "from": "2023-02-27T08:24:00-08:00",
+      "to": "2023-02-27T08:43:00-08:00",
+      "cause": "avalanche control",
+      "brief": true,
+      "direction": "both",
+      "source_url": "https://www.kcra.com/article/northern-california-forecast-timeline-winds-sierra-snow-lower-elevation-sacramento-feb-23/43041919",
+      "to_source_url": "https://www.kcra.com/article/northern-california-forecast-timeline-winds-sierra-snow-lower-elevation-sacramento-feb-23/43041919"
+     },
+     {
+      "from": "2023-02-27T17:06:00-08:00",
+      "to": "2023-02-28T06:10:00-08:00",
+      "cause": "avalanche control + spinouts",
+      "direction": "both",
+      "source_url": "https://www.kcra.com/article/northern-california-forecast-timeline-winds-sierra-snow-lower-elevation-sacramento-feb-23/43041919",
+      "to_source_url": "https://www.kcra.com/article/northern-california-forecast-timeline-winds-sierra-snow-lower-elevation-sacramento-feb-23/43041919"
+     },
+     {
+      "from": "2023-02-28T11:39:00-08:00",
+      "to": "2023-02-28T15:41:00-08:00",
+      "cause": "avalanche control",
+      "direction": "both",
+      "source_url": "https://www.kcra.com/article/northern-california-forecast-timeline-winds-sierra-snow-lower-elevation-sacramento-feb-23/43041919",
+      "to_source_url": "https://www.kcra.com/article/northern-california-forecast-timeline-winds-sierra-snow-lower-elevation-sacramento-feb-23/43041919"
+     },
+     {
+      "from": "2023-02-28T22:51:00-08:00",
+      "to": null,
+      "cause": "avalanche control",
+      "direction": "unknown",
+      "source_url": "https://www.kcra.com/article/northern-california-forecast-timeline-winds-sierra-snow-lower-elevation-sacramento-feb-23/43041919"
+     }
+    ],
+    "chain_control_only": false
+   }
+  }
+ },
+ {
+  "id": "2024-03-01",
+  "window_start": "2024-02-28T20:00:00-08:00",
+  "window_end": "2024-03-04T23:59:00-08:00",
+  "roads": {
+   "I-80": {
+    "closures": [
+     {
+      "from": "2024-02-29T07:36:00-08:00",
+      "to": "2024-02-29T11:39:00-08:00",
+      "cause": "crash/spinouts (overturned big rig)",
+      "direction": "eastbound",
+      "source_url": "https://www.kcra.com/article/sierra-snowstorm-live-updates-valley-rain-wind/60029489",
+      "to_source_url": "https://www.kcra.com/article/sierra-snowstorm-live-updates-valley-rain-wind/60029489"
+     },
+     {
+      "from": "2024-03-01T16:43:00-08:00",
+      "to": "2024-03-04T09:17:00-08:00",
+      "cause": "weather/conditions (blizzard, spinouts)",
+      "direction": "both",
+      "source_url": "https://www.kcra.com/article/sierra-snowstorm-live-updates-valley-rain-wind/60029489",
+      "to_source_url": "https://www.kcra.com/article/sierra-snowstorm-live-updates-valley-rain-wind/60029489"
+     },
+     {
+      "from": "2024-03-04T20:17:00-08:00",
+      "to": null,
+      "cause": "crash/spinouts (jackknifed big rig)",
+      "direction": "eastbound",
+      "source_url": "https://www.kcra.com/article/sierra-snowstorm-live-updates-valley-rain-wind/60029489"
+     }
+    ],
+    "chain_control_only": false
+   },
+   "US-50": {
+    "closures": [
+     {
+      "from": null,
+      "to": "2024-03-03T09:00:00-08:00",
+      "cause": "weather/conditions (snow slide)",
+      "brief": true,
+      "direction": "unknown",
+      "source_url": "https://www.kcra.com/article/sierra-snowstorm-live-updates-valley-rain-wind/60029489",
+      "to_source_url": "https://www.cbsnews.com/sacramento/live-updates/first-alert-action-day-bracing-for-blizzards-in-the-sierra/"
+     }
+    ],
+    "chain_control_only": true
+   }
+  }
+ },
+ {
+  "id": "2024-11-15-chains",
+  "window_start": "2024-11-14T12:00:00-08:00",
+  "window_end": "2024-11-16T03:00:00-08:00",
+  "roads": {
+   "I-80": {
+    "closures": [],
+    "chain_control_only": true
+   },
+   "US-50": {
+    "closures": [],
+    "chain_control_only": true
+   }
+  }
+ },
+ {
+  "id": "2025-01-03",
+  "window_start": "2025-01-02T23:00:00-08:00",
+  "window_end": "2025-01-05T01:00:00-08:00",
+  "roads": {
+   "I-80": {
+    "closures": [
+     {
+      "from": "2025-01-03T13:11:00-08:00",
+      "to": "2025-01-03T16:03:00-08:00",
+      "cause": "crash/spinouts (whiteout)",
+      "direction": "both",
+      "source_url": "https://www.kcra.com/article/california-sierra-chain-control-updates-january-3/63333302",
+      "to_source_url": "https://www.kcra.com/article/california-sierra-chain-control-updates-january-3/63333302"
+     },
+     {
+      "from": "2025-01-03T17:32:00-08:00",
+      "to": null,
+      "cause": "crash/spinouts (big rig spinouts)",
+      "direction": "westbound",
+      "source_url": "https://www.kcra.com/article/california-sierra-chain-control-updates-january-3/63333302"
+     },
+     {
+      "from": "2025-01-03T20:17:00-08:00",
+      "to": "2025-01-03T20:50:00-08:00",
+      "cause": "crash/spinouts",
+      "direction": "eastbound",
+      "source_url": "https://www.kcra.com/article/california-sierra-chain-control-updates-january-3/63333302",
+      "to_source_url": "https://www.kcra.com/article/california-sierra-chain-control-updates-january-3/63333302"
+     }
+    ],
+    "chain_control_only": false
+   },
+   "US-50": {
+    "closures": [
+     {
+      "from": "2025-01-03T14:24:00-08:00",
+      "to": "2025-01-03T15:15:00-08:00",
+      "cause": "crash/spinouts",
+      "brief": true,
+      "direction": "both",
+      "source_url": "https://www.kcra.com/article/california-sierra-chain-control-updates-january-3/63333302",
+      "to_source_url": "https://www.cbsnews.com/sacramento/news/sierra-highway-conditions-early-january-2025/"
+     }
+    ],
+    "chain_control_only": true
+   }
+  }
+ },
+ {
+  "id": "2025-02-03-chains",
+  "window_start": "2025-02-03T10:00:00-08:00",
+  "window_end": "2025-02-05T12:00:00-08:00",
+  "roads": {
+   "I-80": {
+    "closures": [],
+    "chain_control_only": true
+   },
+   "US-50": {
+    "closures": [],
+    "chain_control_only": true
+   }
+  }
+ },
+ {
+  "id": "2025-02-06-one-road",
+  "window_start": "2025-02-05T20:00:00-08:00",
+  "window_end": "2025-02-07T23:59:00-08:00",
+  "roads": {
+   "I-80": {
+    "closures": [
+     {
+      "from": "2025-02-06T10:27:00-08:00",
+      "to": "2025-02-06T14:44:00-08:00",
+      "cause": "weather/conditions (heavy snow, spinouts)",
+      "direction": "westbound",
+      "source_url": "https://www.kcra.com/article/california-rain-snow-updates-february-7/63703268",
+      "to_source_url": "https://www.kcra.com/article/california-rain-snow-updates-february-7/63703268"
+     },
+     {
+      "from": "2025-02-07T05:13:00-08:00",
+      "to": "2025-02-07T05:30:00-08:00",
+      "cause": "weather/conditions",
+      "brief": true,
+      "direction": "westbound",
+      "source_url": "https://www.kcra.com/article/california-rain-snow-updates-february-7/63703268"
+     }
+    ],
+    "chain_control_only": false
+   },
+   "US-50": {
+    "closures": [],
+    "chain_control_only": true
+   }
+  }
+ },
+ {
+  "id": "2025-03-05-one-road",
+  "window_start": "2025-03-04T23:00:00-08:00",
+  "window_end": "2025-03-06T19:00:00-08:00",
+  "roads": {
+   "I-80": {
+    "closures": [
+     {
+      "from": "2025-03-05T16:50:00-08:00",
+      "to": "2025-03-05T21:55:00-08:00",
+      "cause": "crash/spinouts (big rig crash)",
+      "direction": "westbound",
+      "source_url": "https://www.kcra.com/article/northern-california-rain-snow-live-updates-march-6/64068489",
+      "to_source_url": "https://www.kcra.com/article/northern-california-rain-snow-live-updates-march-6/64068489"
+     }
+    ],
+    "chain_control_only": false
+   },
+   "US-50": {
+    "closures": [],
+    "chain_control_only": true
+   }
+  }
+ },
+ {
+  "id": "2025-03-12",
+  "window_start": "2025-03-11T12:00:00-07:00",
+  "window_end": "2025-03-15T23:59:00-07:00",
+  "roads": {
+   "I-80": {
+    "closures": [
+     {
+      "from": "2025-03-12T18:53:00-07:00",
+      "to": "2025-03-12T22:01:00-07:00",
+      "cause": "crash/spinouts",
+      "direction": "eastbound",
+      "source_url": "https://www.kcra.com/article/northern-california-winter-storm-updates-march-14/64185830",
+      "to_source_url": "https://www.kcra.com/article/northern-california-winter-storm-updates-march-14/64185830"
+     },
+     {
+      "from": "2025-03-12T20:08:00-07:00",
+      "to": "2025-03-12T22:01:00-07:00",
+      "cause": "crash/spinouts (crashes)",
+      "direction": "westbound",
+      "source_url": "https://www.kcra.com/article/northern-california-winter-storm-updates-march-14/64185830",
+      "to_source_url": "https://www.kcra.com/article/northern-california-winter-storm-updates-march-14/64185830"
+     },
+     {
+      "from": "2025-03-13T05:45:00-07:00",
+      "to": "2025-03-13T07:00:00-07:00",
+      "cause": "crash/spinouts",
+      "brief": true,
+      "direction": "eastbound",
+      "source_url": "https://www.kcra.com/article/northern-california-winter-storm-updates-march-14/64185830",
+      "to_source_url": "https://www.kcra.com/article/northern-california-winter-storm-updates-march-14/64185830"
+     },
+     {
+      "from": "2025-03-13T20:11:00-07:00",
+      "to": "2025-03-13T22:27:00-07:00",
+      "cause": "crash/spinouts (multiple crashes)",
+      "direction": "westbound",
+      "source_url": "https://www.kcra.com/article/northern-california-winter-storm-updates-march-14/64185830",
+      "to_source_url": "https://www.kcra.com/article/northern-california-winter-storm-updates-march-14/64185830"
+     },
+     {
+      "from": "2025-03-14T16:23:00-07:00",
+      "to": "2025-03-14T17:20:00-07:00",
+      "cause": "crash/spinouts (collision)",
+      "brief": true,
+      "direction": "westbound",
+      "source_url": "https://www.kcra.com/article/northern-california-winter-storm-updates-march-14/64185830",
+      "to_source_url": "https://www.kcra.com/article/northern-california-winter-storm-updates-march-14/64185830"
+     }
+    ],
+    "chain_control_only": false
+   },
+   "US-50": {
+    "closures": [
+     {
+      "from": "2025-03-13T09:24:00-07:00",
+      "to": "2025-03-13T11:05:00-07:00",
+      "cause": "avalanche control",
+      "direction": "both",
+      "source_url": "https://www.kcra.com/article/northern-california-winter-storm-updates-march-14/64185830",
+      "to_source_url": "https://www.kcra.com/article/northern-california-winter-storm-updates-march-14/64185830"
+     },
+     {
+      "from": "2025-03-13T16:26:00-07:00",
+      "to": null,
+      "cause": "crash/spinouts",
+      "direction": "unknown",
+      "source_url": "https://www.kcra.com/article/northern-california-winter-storm-updates-march-14/64185830"
+     }
+    ],
+    "chain_control_only": false
+   }
+  }
+ },
+ {
+  "id": "2026-02-10-chains",
+  "window_start": "2026-02-10T06:00:00-08:00",
+  "window_end": "2026-02-11T20:00:00-08:00",
+  "roads": {
+   "I-80": {
+    "closures": [],
+    "chain_control_only": true
+   },
+   "US-50": {
+    "closures": [],
+    "chain_control_only": true
+   }
+  }
+ },
+ {
+  "id": "2026-02-16",
+  "window_start": "2026-02-16T06:00:00-08:00",
+  "window_end": "2026-02-20T14:00:00-08:00",
+  "roads": {
+   "I-80": {
+    "closures": [
+     {
+      "from": "2026-02-16T23:02:00-08:00",
+      "to": "2026-02-17T06:25:00-08:00",
+      "cause": "crash/spinouts",
+      "direction": "eastbound",
+      "source_url": "https://www.kcra.com/article/northern-california-storm-coverage-updates-february-18-2026/70405479",
+      "to_source_url": "https://www.kcra.com/article/northern-california-storm-coverage-updates-february-18-2026/70405479"
+     },
+     {
+      "from": "2026-02-17T07:15:00-08:00",
+      "to": "2026-02-18T08:01:00-08:00",
+      "cause": "crash/spinouts then snow",
+      "direction": "westbound",
+      "source_url": "https://www.kcra.com/article/northern-california-storm-coverage-updates-february-18-2026/70405479",
+      "to_source_url": "https://www.kcra.com/article/northern-california-storm-coverage-updates-february-18-2026/70405479"
+     },
+     {
+      "from": "2026-02-17T07:42:00-08:00",
+      "to": "2026-02-18T11:05:00-08:00",
+      "cause": "weather/conditions + spinouts",
+      "direction": "eastbound",
+      "source_url": "https://www.kcra.com/article/northern-california-storm-coverage-updates-february-18-2026/70405479",
+      "to_source_url": "https://www.sierrasun.com/news/tahoe-storm-update-what-to-expect-road-and-facility-closures/"
+     },
+     {
+      "from": "2026-02-18T16:24:00-08:00",
+      "to": "2026-02-18T17:15:00-08:00",
+      "cause": "crash/spinouts",
+      "brief": true,
+      "direction": "eastbound",
+      "source_url": "https://www.kcra.com/article/northern-california-storm-coverage-updates-february-18-2026/70405479",
+      "to_source_url": "https://www.kcra.com/article/northern-california-storm-coverage-updates-february-18-2026/70405479"
+     },
+     {
+      "from": "2026-02-19T07:00:00-08:00",
+      "to": "2026-02-19T08:52:00-08:00",
+      "cause": "crash/spinouts",
+      "direction": "westbound",
+      "source_url": "https://www.kcra.com/article/northern-california-storm-coverage-updates-february-18-2026/70405479",
+      "to_source_url": "https://www.kcra.com/article/northern-california-storm-coverage-updates-february-18-2026/70405479"
+     },
+     {
+      "from": "2026-02-19T09:30:00-08:00",
+      "to": "2026-02-20T00:00:00-08:00",
+      "cause": "weather/conditions (zero visibility, spinouts)",
+      "direction": "both",
+      "source_url": "https://www.kcra.com/article/northern-california-storm-coverage-updates-february-18-2026/70405479",
+      "to_source_url": "https://www.kolotv.com/2026/02/20/i-80-over-donner-summit-reopens-with-chain-restrictions/"
+     }
+    ],
+    "chain_control_only": false
+   },
+   "US-50": {
+    "closures": [
+     {
+      "from": "2026-02-16T20:43:00-08:00",
+      "to": "2026-02-16T22:17:00-08:00",
+      "cause": "crash/spinouts",
+      "brief": true,
+      "direction": "westbound",
+      "source_url": "https://www.kcra.com/article/northern-california-storm-coverage-updates-february-18-2026/70405479",
+      "to_source_url": "https://www.kcra.com/article/northern-california-storm-coverage-updates-february-18-2026/70405479"
+     },
+     {
+      "from": "2026-02-17T09:30:00-08:00",
+      "to": "2026-02-18T08:01:00-08:00",
+      "cause": "crash/spinouts",
+      "direction": "both",
+      "source_url": "https://www.kcra.com/article/northern-california-storm-coverage-updates-february-18-2026/70405479",
+      "to_source_url": "https://www.kcra.com/article/northern-california-storm-coverage-updates-february-18-2026/70405479"
+     },
+     {
+      "from": "2026-02-19T11:00:00-08:00",
+      "to": null,
+      "cause": "weather/conditions (low visibility)",
+      "direction": "both",
+      "source_url": "https://www.kcra.com/article/northern-california-storm-coverage-updates-february-18-2026/70405479"
+     }
+    ],
+    "chain_control_only": false
+   }
+  }
+ },
+ {
+  "id": "2026-11-13",
+  "window_start": "2026-11-12T12:00:00-08:00",
+  "window_end": "2026-11-14T12:00:00-08:00",
+  "roads": {
+   "I-80": {
+    "closures": [
+     {
+      "from": "2026-11-13T16:00:00-08:00",
+      "to": null,
+      "cause": "weather/conditions + spinouts",
+      "direction": "both",
+      "source_url": "https://www.cbsnews.com/sacramento/news/i-80-chain-controls-delays-snowstorm-sierra/"
+     }
+    ],
+    "chain_control_only": false
+   },
+   "US-50": {
+    "closures": [],
+    "chain_control_only": true
+   }
+  }
+ }
+]

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Score the road ratings against documented past closures.
 
-Run: .venv/bin/python tools/backtest.py path/to/storms.json [cache folder]
+Run: .venv/bin/python tools/backtest.py tools/storms.json [cache folder]
+
+tools/storms.json lists the storms, with closure times as reported by the linked news pages.
 
 Weather is the archived NOAA HRRR one-hour forecast, so this tests the rating rules with
 near-perfect weather, not the skill of a forecast made a day ahead.

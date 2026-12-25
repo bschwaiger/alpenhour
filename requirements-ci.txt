@@ -1,0 +1,5 @@
+# Exact versions for the publishing job (Python 3.12).
+eccodes==2.51.0
+eccodeslib==2.50.2.38
+numpy==2.5.5
+pillow==13.0.0
