@@ -1,9 +1,9 @@
-# Rebuild the data every 15 minutes and publish app/ to Cloudflare.
+# Rebuild the data every 5 minutes and publish app/ to Cloudflare.
 # Runs only once the repository variable DEPLOY is "on" and both secrets are set.
 name: Refresh and deploy
 on:
   schedule:
-    - cron: "7,22,37,52 * * * *"
+    - cron: "*/5 * * * *"   # backup; the Cloudflare timer (worker/timer.js) is the reliable one
   workflow_dispatch:
   push:
     branches: [main]

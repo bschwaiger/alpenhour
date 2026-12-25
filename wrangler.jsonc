@@ -1,6 +1,8 @@
-// Static files only: no server code runs.
+// Static files, plus a timer that starts the rebuild (worker/timer.js).
 {
   "name": "ah",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./app" }
+  "main": "worker/timer.js",
+  "assets": { "directory": "./app" },
+  "triggers": { "crons": ["*/5 * * * *"] }
 }

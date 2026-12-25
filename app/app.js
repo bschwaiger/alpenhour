@@ -44,7 +44,9 @@ try {
   return;
 }
 
-const H = live.hours, N = H.length;
+let H = live.hours, N = H.length;
+// When the road reports on screen were read; newer than the build once they load live.
+let roadAt = live.generated, roads = null;
 const nowS = () => Date.now() / 1000;
 const nowIdx = () => { let i = 0; while (i + 1 < N && H[i + 1] <= nowS()) i++; return i; };
 let i0 = nowIdx();
@@ -79,7 +81,7 @@ function levelAt(pid, frac, at, id = key()) {
   if (idx >= N) return null;
   let l = +live.points[pid].lv[idx];
   // Nobody knows when a control in force now will lift: full weight for 3 h, "not clear" for 9 h.
-  const ahead = at - live.generated;
+  const ahead = at - roadAt;
   if (ahead < 9 * 3600) for (const [a, b, c] of live.routes[id].cc) if (frac >= a && frac <= b) l = Math.max(l, ahead < 3 * 3600 ? c : 1);
   // Caltrans signs reporting ice or snow: never "clear" there for the same 9 hours.
   if (ahead < 9 * 3600 && (live.routes[id].ice || []).some(([a, b]) => frac >= a && frac <= b)) l = Math.max(l, 1);
@@ -150,7 +152,8 @@ function renderHero() {
   const r = route();
   $('routeline').textContent = `${state.back ? `${r.name} → San Francisco` : `San Francisco → ${r.name}`} · via ${r.via.filter(v => !v.startsWith('FR')).map(v => v.replace(' ', '-')).join(', ')} · ${Math.round(r.km / 1.609)} mi`;
   const notes = [];
-  if (age() > 3600) notes.push(`This data is ${Math.floor(age() / 3600)} h ${Math.round(age() % 3600 / 60)} min old. Road information may be wrong now.`);
+  if (age() > 1800) notes.push(`Traffic, incidents and forecast are ${age() < 7200 ? `${Math.round(age() / 60)} min` : `${Math.round(age() / 3600)} h`} old and may be wrong now.`);
+  if (roads?.failed.length) notes.push(`Live ${roads.failed.join(', ')} could not be loaded; showing the copy from ${fTime.format(live.generated * 1000)}.`);
   if ((live.unknown || []).length) notes.push(`Caltrans reports a road status this page does not know: ${live.unknown.join(', ')}.`);
   const names = { chains: 'chain control', closures: 'closures', signs: 'highway signs', incidents: 'incidents', traffic: 'traffic', outlook: 'weather warnings' };
   if (live.missing.length) notes.push(`Not available: ${live.missing.map(m => names[m] || m).join(', ')}. Roads may be worse than shown.`);
@@ -168,7 +171,7 @@ function renderHero() {
   $('headline').textContent = P.low >= 3 ? `Wait if you can` : `Least flagged: ${isNow ? 'now' : when(b.start)}`;
   $('subline').textContent = (P.low >= 3 ? `Every departure in this forecast meets ${LEVELS[3].say}. Least exposed: ${when(b.start)}. ` :
     (b.max ? `Expect ${LEVELS[b.max].say} on the way${winEnd}. ` : `No hazard flagged for this drive${winEnd}. `)) + `About ${hm(b.min)}${b.max >= 2 ? ', longer with chains' : ''}.` +
-    (per().cc.length && b.start - live.generated < 12 * 3600 ? ' Chain control is on now and may still be up: check before you go.' : '') +
+    (per().cc.length && b.start - roadAt < 12 * 3600 ? ' Chain control is on now and may still be up: check before you go.' : '') +
     (P.day ? ` Prefer daylight? ${when(P.day.start)} (${LEVELS[P.day.max].word.toLowerCase()}).` : '');
   const t = trip(i0), pills = [];
   if (t) pills.push(el('span', { class: 'pill' }, swatch(t.max), `Leaving now: ${LEVELS[t.max].word.toLowerCase()}, ${hm(t.min)}`));
@@ -311,7 +314,7 @@ function renderPicked() {
     const mi = slowMiles(t);
     $('picked').textContent += mi ? ` Slow right now on about ${Math.max(1, Math.round(mi))} mi.` : ' No slow stretches right now where there are sensors.';
   }
-  if ((per().ice || []).length && t.start - live.generated < 9 * 3600) $('picked').textContent += ' Caltrans signs report ice or snow on the way.';
+  if ((per().ice || []).length && t.start - roadAt < 9 * 3600) $('picked').textContent += ' Caltrans signs report ice or snow on the way.';
   const dest = destPoint(), far = `${dest[1]},${dest[0]}`, home = 'San+Francisco%2C+CA';
   const [from, q] = state.back ? [far, home] : [home, far];
   $('links').replaceChildren(...[
@@ -509,7 +512,7 @@ function renderMapControls() {
   if (state.radar) items.push([box('linear-gradient(90deg,#b2cdfa,#3a4cb8)'), 'Snow, light to heavy'],
     [box('linear-gradient(90deg,#f5e4a6,#9c6c18)'), 'Rain, light to heavy'], [box('#b082d6'), 'Sleet or freezing rain']);
   const asOf = `${fDay.format(live.generated * 1000)} ${fTime.format(live.generated * 1000)}`;
-  $('maplegend').replaceChildren(...items.map(([a, b]) => el('li', {}, a, b)), el('li', {}, `Traffic, chain control, incidents and signs: as of ${asOf}, not a forecast`));
+  $('maplegend').replaceChildren(...items.map(([a, b]) => el('li', {}, a, b)), el('li', {}, `${roadStamp()}. Traffic and incidents: as of ${asOf}. Not a forecast.`));
 }
 
 const pointers = new Map();
@@ -606,23 +609,174 @@ function weatherIcon(short, night) {
   return svg;
 }
 
+/* ---------- live road reports ---------- */
+// Chain control, closures, signs and weather warnings are read straight from Caltrans and the
+// National Weather Service when the page opens. The rules below mirror tools/update.py.
+const LIVE = !window.claude;                       // a claude.ai copy of the page may not fetch
+const roadStamp = () => roads && !roads.failed.includes('chain control')
+  ? `Chain control, closures and signs: live, read ${fTime.format(roads.at * 1000)}`
+  : `Chain control, closures and signs: ${LIVE && !roads ? 'checking for live reports, showing' : 'copy of'} ${fTime.format(live.generated * 1000)}`;
+
+const kmBetween = (x1, y1, x2, y2) => 111.32 * Math.hypot((x2 - x1) * Math.cos((y1 + y2) / 2 * Math.PI / 180), y2 - y1);
+const dense = Object.fromEntries([...geo.routes, ...reversed].map(r => {
+  const out = [];
+  let along = 0;
+  for (let i = 1; i < r.pts.length; i++) {
+    const [x1, y1, f1] = r.pts[i - 1], [x2, y2, f2] = r.pts[i], d = kmBetween(x1, y1, x2, y2), n = Math.max(1, Math.ceil(d));
+    for (let j = 0; j < n; j++) out.push([x1 + (x2 - x1) * j / n, y1 + (y2 - y1) * j / n, f1 + (f2 - f1) * j / n, along + d * j / n]);
+    along += d;
+  }
+  return [r.id, out];
+}));
+// [route id, sample] for every route passing within `limit` km
+function passing(lon, lat, limit) {
+  const hits = [];
+  for (const [id, pts] of Object.entries(dense)) {
+    let best = pts[0], low = Infinity;
+    for (const p of pts) {
+      const d = (p[0] - lon) ** 2 * .61 + (p[1] - lat) ** 2;
+      if (d < low) { low = d; best = p; }
+    }
+    if (kmBetween(best[0], best[1], lon, lat) <= limit) hits.push([id, best]);
+  }
+  return hits;
+}
+const OPPOSITE = { E: 'W', W: 'E', N: 'S', S: 'N', East: 'West', West: 'East' };
+const fits = (id, direction, up) => !(direction in OPPOSITE) || direction === (id.endsWith('~back') ? OPPOSITE[up] : up);
+const midway = f => f > .005 && f < .995;
+const round4 = v => Math.round(v * 1e4) / 1e4;
+
+const HIGHWAYS = ['I-80', 'US-50', 'SR-88', 'SR-89', 'SR-267', 'SR-28', 'SR-4'];
+const CC_IGNORE = ['R-0', 'MAX', 'TTSD', 'TS', ''], CC_KNOWN = ['R-1', 'R-2', 'R-3', 'HT', 'RC', 'ROAD CLOSED'];
+function readChains(rows) {
+  const list = [], spans = new Map(), unknown = new Set();
+  let seen = false;
+  for (const { cc } of rows) {
+    const loc = cc.location, hw = loc.route, status = cc.statusData.status;
+    if (!HIGHWAYS.includes(hw) || cc.inService !== 'true') continue;
+    seen = true;
+    if (CC_IGNORE.includes(status)) continue;
+    if (!CC_KNOWN.includes(status)) unknown.add(status);
+    const lon = +loc.longitude, lat = +loc.latitude;
+    let hits = passing(lon, lat, 1.2);
+    if (status === 'ROAD CLOSED') hits = hits.filter(([, p]) => midway(p[2]));
+    if (hw === 'I-80' || hw === 'US-50') hits = hits.filter(([id]) => fits(id, loc.direction, 'East'));
+    if (!hits.length) continue;
+    list.push({ hw, name: loc.locationName, dir: loc.direction, status, lon: round4(lon), lat: round4(lat), r: hits.map(h => h[0]) });
+    const level = ['HT', 'RC', 'ROAD CLOSED'].includes(status) ? 3 : 2;
+    for (const [id, p] of hits) {
+      const k = `${id}|${hw}|${level}`;
+      (spans.get(k) || spans.set(k, []).get(k)).push(p[2]);
+    }
+  }
+  if (!seen) throw new Error('no chain control records');
+  return { list, spans, unknown: [...unknown] };
+}
+function readClosures(rows) {
+  const now = nowS(), list = [], seen = new Set();
+  for (const { lcs } of rows) {
+    const c = lcs.closure, b = lcs.location.begin, t = c.closureTimestamp;
+    if (c.typeOfClosure !== 'Full' || /Ramp|Rest Area|Vista|Scale|Park/.test(c.facility || '')) continue;
+    if (!(+t.closureStartEpoch <= now && now <= +t.closureEndEpoch)) continue;
+    const lon = +b.beginLongitude, lat = +b.beginLatitude, name = `${b.beginRoute}|${b.beginLocationName}`;
+    const hits = passing(lon, lat, .3).filter(([, p]) => midway(p[2]));
+    if (!hits.length || seen.has(name)) continue;
+    seen.add(name);
+    list.push({ hw: b.beginRoute, name: b.beginLocationName, lon: round4(lon), lat: round4(lat), r: hits.map(h => h[0]) });
+  }
+  return list;
+}
+// Signs also carry Amber and Silver Alerts with plate numbers: keep road messages only.
+const SIGN_OK = /MIN|CHAIN|CLOSED|SNOW|\bICE|ICY|SPIN|DELAY|LANE|WIND|FOG|ROAD|SLOW|TRUCK|AHEAD/;
+const SIGN_NO = /ALERT|AMBER|SILVER|FEATHER|EBONY|\bLIC|PLATE|SUSPECT|MISSING|CHILD|\b\d[A-Z]{3}\d{3}\b|\b\d[A-Z0-9]{6}\b/;
+function readSigns(rows) {
+  const list = [], ice = {};
+  for (const { cms } of rows) {
+    const loc = cms.location, msg = cms.message || {};
+    const text = ['phase1', 'phase2'].map(p => [1, 2, 3].map(n => (msg[p]?.[`${p}Line${n}`] || '').trim()).join(' ').trim().replace(/\s+/g, ' '))
+      .filter(Boolean).join(' | ');
+    if (!text || SIGN_NO.test(text.toUpperCase()) || !SIGN_OK.test(text.toUpperCase())) continue;
+    const lon = +loc.longitude, lat = +loc.latitude, near = passing(lon, lat, .8);
+    const hits = near.filter(([id]) => fits(id, loc.direction, 'East'));
+    if (hits.length) list.push({ text, dir: loc.direction, name: loc.locationName, lon: round4(lon), lat: round4(lat), r: hits.map(h => h[0]) });
+    if (!/\bICE\b|\bICY\b|SNOW AND ICE/.test(text.toUpperCase())) continue;
+    for (const [id, p] of near) {                  // ice counts for both directions, 10 km either side
+      const around = dense[id].filter(q => Math.abs(q[3] - p[3]) <= 10).map(q => q[2]);
+      (ice[id] ||= []).push([round4(Math.min(...around)), round4(Math.max(...around))]);
+    }
+  }
+  return { list, ice };
+}
+
+const getJSON = url => fetch(url, { signal: AbortSignal.timeout(20000), cache: 'no-store' }).then(r => {
+  if (!r.ok) throw new Error(`${r.status} ${url}`);
+  return r.json();
+});
+const caltrans = (kind, code) => Promise.all([3, 10].map(d =>
+  getJSON(`https://cwwp2.dot.ca.gov/data/d${d}/${kind}/${code}StatusD${String(d).padStart(2, '0')}.json`)))
+  .then(all => all.flatMap(j => j.data));
+const PASSES = [[39.316, -120.33], [38.812, -120.033], [38.694, -119.989], [38.4646, -120.043]];
+async function loadRoads() {
+  const [chains, closures, signs, alerts] = await Promise.allSettled([
+    caltrans('cc', 'cc').then(readChains), caltrans('lcs', 'lcs').then(readClosures), caltrans('cms', 'cms').then(readSigns),
+    Promise.all(PASSES.map(([lat, lon]) => getJSON(`https://api.weather.gov/alerts/active?point=${lat},${lon}`)
+      .then(j => [...new Set(j.features.map(f => f.properties.event))].sort())))]);
+  const failed = [], done = name => { live.missing = live.missing.filter(m => m !== name); };
+  if (chains.status === 'fulfilled') {
+    live.chains = chains.value.list; live.unknown = chains.value.unknown; done('chains');
+    for (const [id, r] of Object.entries(live.routes)) {
+      r.cc = [...chains.value.spans].filter(([k]) => k.startsWith(`${id}|`))
+        .map(([k, f]) => [Math.min(...f) - .005, Math.max(...f) + .005, +k.split('|')[2]]);
+    }
+  } else failed.push('chain control');
+  if (closures.status === 'fulfilled') { live.closures = closures.value; done('closures'); } else failed.push('closures');
+  if (signs.status === 'fulfilled') {
+    live.signs = signs.value.list; done('signs');
+    for (const [id, r] of Object.entries(live.routes)) r.ice = signs.value.ice[id] || [];
+  } else failed.push('highway signs');
+  if (alerts.status === 'fulfilled') { alerts.value.forEach((a, i) => { if (live.outlook[i]) live.outlook[i].alerts = a; }); done('outlook'); } else failed.push('weather warnings');
+  roads = { at: nowS(), failed };
+  roadAt = chains.status === 'fulfilled' ? roads.at : live.generated;
+}
+
+// An open page picks up newer builds and reads the road reports again.
+let refreshed = 0;
+async function refresh() {
+  refreshed = nowS();
+  try {
+    const [next, frames] = await Promise.all(['live', 'radar'].map(n => getJSON(`data/${n}.json`)));
+    if (next.generated > live.generated) {
+      const dep = state.dep === null ? null : H[state.dep], at = H[state.t];
+      live = next; radar = frames; H = live.hours; N = H.length; i0 = nowIdx(); roadAt = live.generated;
+      state.dep = dep === null || H.indexOf(dep) < 0 ? null : H.indexOf(dep);
+      state.t = H.indexOf(at) < 0 ? i0 : H.indexOf(at);
+    }
+  } catch (e) { console.warn('newer build not loaded', e); }   // the age banner says how old the data is
+  if (LIVE) await loadRoads();
+  if (!timer) renderAll();
+}
+
 /* ---------- lists ---------- */
 function renderRoad() {
   const mine = list => list.filter(x => x.r.includes(key()));
   const block = (title, rows, none) => [el('h4', {}, title), rows.length ? el('ul', {}, ...rows.map(r => el('li', {}, r))) : el('ul', {}, el('li', {}, none))];
   const gone = name => live.missing.includes(name) ? 'Feed unavailable in this snapshot.' : null;
   const byHw = {};
+  const along = c => dense[key()].reduce((a, p) => (p[0] - c.lon) ** 2 * .61 + (p[1] - c.lat) ** 2 < a[0] ? [(p[0] - c.lon) ** 2 * .61 + (p[1] - c.lat) ** 2, p[3]] : a, [Infinity, 0])[1];
   const shut = mine(live.chains).filter(c => c.status === 'ROAD CLOSED');
-  for (const c of mine(live.chains).filter(c => c.status !== 'ROAD CLOSED')) (byHw[`${c.hw} ${c.dir}bound, ${c.status}`] ||= []).push(c.name);
+  for (const c of mine(live.chains).filter(c => c.status !== 'ROAD CLOSED')) (byHw[`${c.hw} ${c.dir}bound, ${c.status}`] ||= []).push(c);
   const signs = [...new Map(mine(live.signs).map(s => [s.text, s])).values()].slice(0, 6);
   const pass = live.outlook[PASS[state.dest] ?? 0];
   $('road').replaceChildren(
     ...block(`Weather warnings${pass ? ' at ' + pass.name : ''}`, pass?.alerts || [], gone('outlook') || 'No National Weather Service alert.'),
     ...block('Closures', [...mine(live.closures), ...shut].map(c => `${c.hw} closed at ${c.name}`), gone('closures') || 'No full closure reported on this route.'),
-    ...block('Chain control', Object.entries(byHw).map(([k, v]) => `${k}: ${v[0]}${v.length > 1 ? ' to ' + v.at(-1) : ''}`), gone('chains') || 'None in force on this route.'),
+    ...block('Chain control', Object.entries(byHw).map(([k, list]) => {
+      const v = list.sort((a, b) => along(a) - along(b)).map(c => c.name);   // first to last as you drive
+      return `${k}: ${v[0]}${v.length > 1 ? ' to ' + v.at(-1) : ''}`;
+    }), gone('chains') || 'None in force on this route.'),
     ...block('CHP incidents', mine(live.incidents).map(c => `${c.kind}: ${c.where} (${c.time.replace(/\s\d{4}\s/, ', ')})`), gone('incidents') || 'None reported on this route.'),
     ...block('Highway signs', signs.map(s => `${s.name}: ${s.text}`), gone('signs') || 'No road messages.'),
-    el('p', { class: 'eyebrow' }, `Snapshot of ${fDay.format(live.generated * 1000)} ${fTime.format(live.generated * 1000)} Pacific.`));
+    el('p', { class: 'eyebrow' }, `${roadStamp()}. Traffic and incidents: as of ${fDay.format(live.generated * 1000)} ${fTime.format(live.generated * 1000)} Pacific.`));
 }
 // A rough road guess from the National Weather Service wording and temperature. Not the hourly rules.
 function guess(p, snowedBefore) {
@@ -671,5 +825,8 @@ const start = saved => {
 };
 hot?.ready ? hot.ready(start) : start(hot?.data);
 new ResizeObserver(() => draw()).observe(cv);
-setInterval(() => { if (!timer) renderAll(); }, 5 * 60 * 1000);
+if (LIVE) loadRoads().then(() => renderAll());
+refreshed = nowS();
+setInterval(refresh, 5 * 60 * 1000);
+addEventListener('visibilitychange', () => { if (!document.hidden && nowS() - refreshed > 240) refresh(); });
 })();

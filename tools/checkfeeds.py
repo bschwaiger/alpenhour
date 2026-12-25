@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Fail the publishing run, after the site is up, if a road feed broke. GitHub then tells the owner."""
+"""Flag a broken road feed after the site is up; a red run makes GitHub tell the owner."""
 import json
 import sys
+from datetime import datetime
 from pathlib import Path
 
 live = json.loads((Path(__file__).resolve().parent.parent / "app" / "data" / "live.json").read_text())
@@ -14,4 +15,5 @@ if broken:
     print("::error::road feeds not available:", ", ".join(broken))
 if live.get("unknown"):
     print("::error::unrecognized chain status:", ", ".join(live["unknown"]))
-sys.exit(1 if broken or live.get("unknown") else 0)
+# GitHub mails every red run, so a fault that persists turns only the first run of each hour red.
+sys.exit(1 if (broken or live.get("unknown")) and datetime.now().minute < 5 else 0)
