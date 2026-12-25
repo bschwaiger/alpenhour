@@ -1,6 +1,16 @@
 'use strict';
 (async () => {
 const $ = id => document.getElementById(id);
+// A page that breaks must say so instead of showing an empty map.
+let broke = false;
+const broken = () => {
+  broke = true;
+  const b = $('stale');
+  b.hidden = false;
+  b.textContent = 'Part of this page failed to load. Do not rely on it: check Caltrans QuickMap.';
+};
+addEventListener('error', broken);
+addEventListener('unhandledrejection', broken);
 const LEVELS = [
   { sym: '○', word: 'Nothing flagged', say: 'no flagged hazard' },
   { sym: '▲', word: 'Icy spots', say: 'icy spots' },
@@ -140,9 +150,11 @@ function renderHero() {
   const r = route();
   $('routeline').textContent = `${state.back ? `${r.name} → San Francisco` : `San Francisco → ${r.name}`} · via ${r.via.filter(v => !v.startsWith('FR')).map(v => v.replace(' ', '-')).join(', ')} · ${Math.round(r.km / 1.609)} mi`;
   const notes = [];
-  if (age() > 2 * 3600) notes.push(`This data is ${Math.round(age() / 3600)} h old. Road information may be wrong now.`);
+  if (age() > 3600) notes.push(`This data is ${Math.floor(age() / 3600)} h ${Math.round(age() % 3600 / 60)} min old. Road information may be wrong now.`);
+  if ((live.unknown || []).length) notes.push(`Caltrans reports a road status this page does not know: ${live.unknown.join(', ')}.`);
   const names = { chains: 'chain control', closures: 'closures', signs: 'highway signs', incidents: 'incidents', traffic: 'traffic', outlook: 'weather warnings' };
   if (live.missing.length) notes.push(`Not available: ${live.missing.map(m => names[m] || m).join(', ')}. Roads may be worse than shown.`);
+  if (broke) return broken();
   $('stale').hidden = !notes.length;
   $('stale').textContent = notes.length ? `${notes.join(' ')} Check QuickMap before you go.` : '';
   const b = P.best;

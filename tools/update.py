@@ -294,6 +294,12 @@ def highway(name):
             "SR-28": "SR-28", "SR-4": "SR-4"}.get(name)
 
 
+# Chain-feed values: truck-only rules are ignored, known car rules are read, anything else is shown and reported.
+CC_IGNORE = ("R-0", "MAX", "TTSD", "TS", "")
+CC_KNOWN = ("R-1", "R-2", "R-3", "HT", "RC", "ROAD CLOSED")
+UNKNOWN = set()
+
+
 def chain_control(routes, per_route):
     out, spans, ok = [], {}, False
     for district in (3, 10):
@@ -305,8 +311,11 @@ def chain_control(routes, per_route):
             if not hw or cc.get("inService") != "true":
                 continue
             ok = True
-            if status not in ("R-1", "R-2", "R-3", "HT", "RC", "ROAD CLOSED"):
+            if status in CC_IGNORE:
                 continue  # MAX, TTSD and similar are truck-only rules
+            if status not in CC_KNOWN:
+                UNKNOWN.add(status)
+                print("UNKNOWN chain status", repr(status), hw, loc.get("locationName"))
             lon, lat = float(loc["longitude"]), float(loc["latitude"])
             hits = along_route(routes, lon, lat)
             if status == "ROAD CLOSED":  # a gate at the far end of a drive closes the road beyond it, not the drive
@@ -332,7 +341,8 @@ def closures(routes):
         for row in caltrans("lcs", "lcs", district):
             c, loc = row["lcs"]["closure"], row["lcs"]["location"]
             b, t = loc["begin"], c["closureTimestamp"]
-            if c.get("typeOfClosure") != "Full" or c.get("facility") not in ("Mainline", "Conventional Hwy"):
+            # every full closure counts unless it is clearly only a ramp or a stopping place
+            if c.get("typeOfClosure") != "Full" or re.search(r"Ramp|Rest Area|Vista|Scale|Park", c.get("facility") or ""):
                 continue
             try:
                 if not int(t["closureStartEpoch"]) <= now <= int(t["closureEndEpoch"]):
@@ -542,6 +552,7 @@ def main():
             live[name] = []
             live["missing"].append(name)
     ice_spans(routes, per_route, live["signs"])
+    live["unknown"] = sorted(UNKNOWN)
     (DATA / "live.json").write_text(json.dumps(live, separators=(",", ":")))
     (DATA / "radar.json").write_text(json.dumps(radar(hours, frames), separators=(",", ":")))
     for f in [*CACHE.glob("*.npz"), *CACHE.glob("*.grib2")]:

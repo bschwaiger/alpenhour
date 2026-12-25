@@ -38,3 +38,5 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: "4.177.0"
           command: deploy
+      # Last on purpose: the site is already updated, a broken road feed still turns the run red.
+      - run: python tools/checkfeeds.py
