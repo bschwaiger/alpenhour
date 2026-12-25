@@ -17,8 +17,8 @@ PORT = 8765
 
 
 def main():
-    if sys.version_info < (3, 10):
-        sys.exit("Alpenhour needs Python 3.10 or newer.")
+    if sys.version_info < (3, 9):
+        sys.exit("Alpenhour needs Python 3.9 or newer.")
     if not PYTHON.exists():
         print("First run: installing three packages into .venv")
         venv.create(ROOT / ".venv", with_pip=True)

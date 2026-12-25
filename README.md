@@ -9,7 +9,7 @@
 
 ## Run it
 
-You need Python 3.10 or newer on macOS.
+You need Python 3.9 or newer on macOS.
 
 ```bash
 git clone https://github.com/bschwaiger/alpenhour
