@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alpenhour</title>
+<meta name="claude:search" content="When to drive from San Francisco to Donner Lake, Truckee, Lake Tahoe and Bear Valley: a departure planner with a map of road conditions, forecast radar, chain control, measured traffic and elevation profile. Road conditions marked by color, shape and word. Unofficial.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <svg class="ridge" viewBox="0 0 800 140" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <circle class="sun" cx="640" cy="62" r="30"/>
+    <path class="r3" d="M0 140V92l90-38 70 30 96-58 84 56 70-26 100 46 90-52 110 48 90-34v72z"/>
+    <path class="r2" d="M0 140v-30l120-42 92 44 118-62 104 70 96-34 120 40 90-30 60 18v26z"/>
+    <path class="snow" d="M330 50l-30 16 16-1 8 8 9-9 13 9 14 1z"/>
+    <path class="r1" d="M0 140v-12l160-22 130 26 170-30 160 28 180-18v28z"/>
+  </svg>
+  <div class="brand"><h1>Alpenhour</h1><p>Pick your hour to the mountains</p></div>
+</header>
+<main>
+  <p id="stale" class="banner" hidden></p>
+  <nav id="dests" aria-label="Destination"></nav>
+
+  <section class="hero card" aria-live="polite">
+    <p class="eyebrow" id="routeline"></p>
+    <h2 id="headline">Loading</h2>
+    <p id="subline"></p>
+    <div id="nowline" class="nowline"></div>
+  </section>
+
+  <section class="card">
+    <h3>When to leave</h3>
+    <div class="scroller" id="hours" role="listbox" aria-label="Departure time"></div>
+    <ul class="legend" id="legend"></ul>
+    <p class="picked" id="picked"></p>
+    <svg id="profile" viewBox="0 0 900 200" role="img" aria-label="Elevation along the drive, colored by road condition when you get there"></svg>
+    <div class="links" id="links"></div>
+  </section>
+
+  <section class="card mapcard">
+    <div class="toolbar">
+      <div class="seg" id="colorMode" role="group" aria-label="Road color">
+        <button data-v="arrive">When you get there</button>
+        <button data-v="time">At map time</button>
+        <button data-v="traffic">Traffic now</button>
+      </div>
+      <div class="toggles" id="layers"></div>
+    </div>
+    <div class="mapwrap">
+      <canvas id="map" aria-label="Map of the drive"></canvas>
+      <div class="zoom">
+        <button id="zin" aria-label="Zoom in">+</button>
+        <button id="zout" aria-label="Zoom out">&minus;</button>
+        <button id="vtrip">Trip</button>
+        <button id="vmtn">Passes</button>
+      </div>
+      <div id="bubble" hidden></div>
+    </div>
+    <div class="timebar">
+      <button id="play" aria-label="Play forecast">&#9654;</button>
+      <input type="range" id="time" aria-label="Map time">
+      <output id="timelabel"></output>
+    </div>
+    <ul class="legend" id="maplegend"></ul>
+  </section>
+
+  <section class="card">
+    <h3>On your road right now</h3>
+    <div id="road"></div>
+  </section>
+
+  <section class="card">
+    <h3 id="weektitle">Week ahead</h3>
+    <div class="scroller week" id="week"></div>
+  </section>
+
+  <footer>
+    <p><b>Unofficial.</b> Not affiliated with Caltrans, CHP or NOAA. Forecasts and road data can be late or wrong, and drive times are estimates. Caltrans and CHP decide chain controls and closures: check <a href="https://quickmap.dot.ca.gov/" target="_blank" rel="noopener">QuickMap</a> or call 800-427-7623, obey signs and officers, and do not use this while driving. Provided as is, without warranty.</p>
+    <p><b>Ratings</b> come from fixed rules that have not yet been checked against past storms. Chain controls in force, and Caltrans signs reporting ice or snow, raise them for the next 9 hours.</p>
+    <p><b>Sources:</b> weather NOAA HRRR and National Weather Service; chain control, closures, signs and traffic speeds Caltrans (CWWP2, PeMS); incidents CHP; routes and lake <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">&copy; OpenStreetMap contributors</a> (ODbL) via OSRM; terrain Mapzen Terrain Tiles on AWS (USGS 3DEP, SRTM, ETOPO1).</p>
+    <p><b>Privacy:</b> this page has no accounts of its own, no analytics and no tracking. Your destination choice stays in your browser. If you view this page on claude.ai, that service applies its own terms.</p>
+  </footer>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
