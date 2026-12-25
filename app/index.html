@@ -9,8 +9,8 @@
 </head>
 <body>
 <header>
-  <svg class="ridge" viewBox="0 0 800 140" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-    <circle class="sun" cx="640" cy="62" r="30"/>
+  <div class="sun" aria-hidden="true"></div>
+  <svg class="ridge" viewBox="0 0 800 140" preserveAspectRatio="none" aria-hidden="true">
     <path class="r3" d="M0 140V92l90-38 70 30 96-58 84 56 70-26 100 46 90-52 110 48 90-34v72z"/>
     <path class="r2" d="M0 140v-30l120-42 92 44 118-62 104 70 96-34 120 40 90-30 60 18v26z"/>
     <path class="snow" d="M330 50l-30 16 16-1 8 8 9-9 13 9 14 1z"/>
@@ -40,13 +40,14 @@
 
   <section class="card mapcard">
     <div class="toolbar">
-      <div class="seg" id="colorMode" role="group" aria-label="Road color">
-        <button data-v="arrive">When you get there</button>
-        <button data-v="time">At map time</button>
+      <div class="seg" id="colorMode" role="group" aria-label="Map view">
+        <button data-v="arrive">My drive</button>
+        <button data-v="time">Weather by hour</button>
         <button data-v="traffic">Traffic now</button>
       </div>
       <div class="toggles" id="layers"></div>
     </div>
+    <p class="modenote" id="modenote" aria-live="polite"></p>
     <div class="mapwrap">
       <canvas id="map" aria-label="Map of the drive"></canvas>
       <div class="zoom">
@@ -58,8 +59,8 @@
       <div id="bubble" hidden></div>
     </div>
     <div class="timebar">
-      <button id="play" aria-label="Play forecast">&#9654;</button>
-      <input type="range" id="time" aria-label="Map time">
+      <button id="play" aria-label="Play">&#9654;</button>
+      <input type="range" id="time" aria-label="Time shown on the map">
       <output id="timelabel"></output>
     </div>
     <ul class="legend" id="maplegend"></ul>

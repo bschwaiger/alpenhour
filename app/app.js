@@ -44,7 +44,7 @@ const fDay = fmt({ weekday: 'short' }), fHour = fmt({ hour: 'numeric' }), fTime 
 const when = s => `${fDay.format(s * 1000)} ${fHour.format(s * 1000)}`;
 const hm = min => `${Math.floor(Math.round(min) / 60)} h ${String(Math.round(min) % 60).padStart(2, '0')} min`;
 
-const state = { dest: 'donnerlake', dep: null, t: i0, mode: 'arrive', radar: true, chains: true, incidents: true, signs: false };
+const state = { dest: 'donnerlake', dep: null, t: i0, p: null, mode: 'arrive', radar: true, chains: true, incidents: true, signs: false };
 try { const d = localStorage.getItem('dest'); if (geo.routes.some(r => r.id === d)) state.dest = d; } catch (e) { /* private mode */ }
 
 const route = () => geo.routes.find(r => r.id === state.dest);
@@ -107,7 +107,7 @@ function renderDests() {
   $('dests').replaceChildren(...geo.routes.map(r => {
     const b = el('button', { 'aria-pressed': String(r.id === state.dest) }, r.name);
     b.onclick = () => {
-      state.dest = r.id; state.dep = null; state.t = i0;
+      state.dest = r.id; state.dep = null; state.t = i0; state.p = null;
       try { localStorage.setItem('dest', r.id); } catch (e) { /* ignore */ }
       renderAll(); fitTrip();
     };
@@ -157,7 +157,7 @@ function renderHours() {
       el('span', { class: 'day' }, head), t ? el('span', { class: 'sw l' + t.max }, LEVELS[t.max].sym) : el('span', { class: 'sw' }, '·'),
       el('span', {}, label));
     if (!t) b.disabled = true;
-    else b.onclick = () => { state.dep = d; state.t = d; renderHours(); renderPicked(); draw(); };
+    else b.onclick = () => { stop(); state.dep = d; state.t = d; state.p = null; renderHours(); renderPicked(); draw(); };
     return b;
   }));
   $('legend').replaceChildren(...LEVELS.map((l, i) => el('li', {}, swatch(i), l.word)), el('li', {}, 'Outlined = best'));
@@ -292,6 +292,16 @@ function segments() {                              // route polyline cut at the 
     return { i, a, b, path: [[a[2], a[3]], ...mid, [b[2], b[3]]] };
   });
 }
+// The one clock the map shows. Radar, road colors and markers all follow it.
+// On your drive it is the time you are at the ring; until you move it, that is the worst stretch.
+function moment(t) {
+  const hourOf = at => Math.min(N - 1, Math.max(0, Math.floor((at - H[0]) / 3600)));
+  if (state.mode === 'time') return { at: Math.max(H[state.t], nowS()), frame: state.t };
+  if (state.mode === 'traffic' || !t) return { at: nowS(), frame: i0 };
+  const p = state.p ?? (t.max ? per().s[t.levels.indexOf(t.max)][1] : 1);
+  const at = t.start + p * t.min * 60;
+  return { at, frame: hourOf(at), p };
+}
 function draw() {
   const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
   if (!w || !P) return;
@@ -304,11 +314,11 @@ function draw() {
     ctx.fillStyle = css('--water'); ctx.fill();
   }
   line([pt(-120, 39.65), pt(-120, 39), pt(-119.55, 38.69)], 1.5, 'rgba(110,125,140,.8)', [6, 5]);
-  if (state.radar) { paintRadar(state.t); ctx.globalAlpha = .6; ctx.drawImage(rc, sx(0), sy(0), IW * view.z, IH * view.z); ctx.globalAlpha = 1; }
+  const t = current(), m = moment(t);
+  if (state.radar) { paintRadar(m.frame); ctx.globalAlpha = .6; ctx.drawImage(rc, sx(0), sy(0), IW * view.z, IH * view.z); ctx.globalAlpha = 1; }
 
   for (const r of geo.routes) if (r.id !== state.dest) line(r.pts.map(p => pt(p[0], p[1])), 2.5, 'rgba(90,105,125,.55)');
   const segs = segments(), ink = '#12233a';
-  const t = current();
   const slow = state.mode === 'arrive' ? segs.filter(s => slowSpeed(t, s.i)) : [];
   for (const s of slow) line(s.path.map(p => pt(...p)), 22, css('--slow'), slowSpeed(t, s.i) < 30 ? [] : [3, 5]);
   for (const s of segs) line(s.path.map(p => pt(...p)), 10, dark.matches ? '#cfd9e4' : ink);
@@ -321,7 +331,7 @@ function draw() {
       else if (v >= 30) line(path, 7, '#e69f00');
       else line(path, 8, '#b04a00');
     } else {
-      const lv = state.mode === 'arrive' && t ? t.levels[s.i + 1] : levelAt(s.b[0], s.b[1], Math.max(H[state.t], nowS())) ?? 0;
+      const lv = state.mode === 'arrive' && t ? t.levels[s.i + 1] : levelAt(s.b[0], s.b[1], m.at) ?? 0;
       line(path, 6.5, ['#d6ebfd', '#e69f00', '#0b5fad', '#14181d'][lv]);
       if (lv === 1) line(path, 6.5, ink, [3, 7]);
       if (lv === 3) line(path, 2.5, '#fff', [2, 6]);
@@ -329,7 +339,7 @@ function draw() {
   }
 
   hits = [];
-  const fresh = H[state.t] - live.generated < 3 * 3600;
+  const fresh = m.at - live.generated < 3 * 3600;  // reports say nothing about later hours
   const marker = (lon, lat, shape, fill, label, info) => {
     const [x, y] = pt(lon, lat);
     ctx.beginPath();
@@ -353,15 +363,11 @@ function draw() {
   if (fresh && state.incidents) for (const c of live.incidents) marker(c.lon, c.lat, 'tri', '#e69f00', '!', `${c.kind}: ${c.where}, reported ${c.time}`);
   for (const c of live.closures) marker(c.lon, c.lat, 'sq', '#14181d', '', `${c.hw} closed at ${c.name}`);
 
-  // car position for the chosen departure
-  if (t) {
-    const f = (H[state.t] - t.start) / (t.min * 60);
-    const g = state.t === t.d ? 0 : f;
-    if (g >= 0 && g <= 1) {
-      const p = route().pts.reduce((a, b) => Math.abs(b[2] - g) < Math.abs(a[2] - g) ? b : a);
-      const [x, y] = pt(p[0], p[1]);
-      ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = ink; ctx.stroke();
-    }
+  // you, at the time shown
+  if (m.p !== undefined) {
+    const p = route().pts.reduce((a, b) => Math.abs(b[2] - m.p) < Math.abs(a[2] - m.p) ? b : a);
+    const [x, y] = pt(p[0], p[1]);
+    ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = ink; ctx.stroke();
   }
   const runs = [];
   for (const s of slow) runs.at(-1)?.at(-1).i === s.i - 1 ? runs.at(-1).push(s) : runs.push([s]);
@@ -388,14 +394,26 @@ function draw() {
     ctx.beginPath(); ctx.arc(x, y, 3, 0, 7); ctx.fillStyle = ink; ctx.fill();
     ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.strokeText(name, bx, y); ctx.fillStyle = ink; ctx.fillText(name, bx, y);
   }
-  $('timelabel').textContent = state.t === i0 ? 'Now' : when(H[state.t]);
-  $('time').value = state.t;
+  showClock(t, m);
+}
+function showClock(t, m) {
+  const clock = at => `${fDay.format(at * 1000)} ${fTime.format(at * 1000)}`;
+  const slider = $('time'), drive = m.p !== undefined;
+  $('play').parentElement.hidden = state.mode === 'traffic';
+  slider.min = drive ? 0 : i0; slider.max = drive ? 100 : N - 1;
+  slider.value = drive ? Math.round(m.p * 100) : state.t;
+  $('timelabel').textContent = drive ? clock(m.at) : state.t === i0 ? 'Now' : when(H[state.t]);
+  $('modenote').textContent = drive
+    ? `Leaving ${t.d === i0 ? 'now' : when(t.start)}: each stretch is colored for the time you reach it. The ring is you at ${clock(m.at)}, and the radar shows that time. Slide to drive along.`
+    : state.mode === 'time' ? `One moment for the whole map: road colors and radar both show ${state.t === i0 ? 'now' : when(H[state.t])}, whenever you leave. Slide through the hours.`
+    : state.mode === 'traffic' ? (trafficFresh() ? 'Speeds measured by Caltrans road sensors now. This is not a forecast.' : 'The traffic readings are too old to show. Refresh the data.')
+    : 'This forecast no longer covers a drive.';
 }
 
 function renderMapControls() {
   for (const b of $('colorMode').children) {
     b.setAttribute('aria-pressed', String(b.dataset.v === state.mode));
-    b.onclick = () => { state.mode = b.dataset.v; renderMapControls(); draw(); };
+    b.onclick = () => { stop(); state.mode = b.dataset.v; renderMapControls(); draw(); };
   }
   $('layers').replaceChildren(...[['radar', 'Forecast radar'], ['chains', '□ Chain control'], ['incidents', '△ Incidents'], ['signs', '◇ Road signs']].map(([k, name]) => {
     const b = el('button', { 'aria-pressed': String(state[k]) }, name);
@@ -406,6 +424,7 @@ function renderMapControls() {
   const items = state.mode === 'traffic'
     ? [[box('#fff'), '50 mph and up'], [box('#e69f00'), '30 to 50 mph'], [box('#b04a00'), 'under 30 mph'], [box('#c3ccd6'), 'no sensor (dotted)']]
     : LEVELS.map((l, i) => [swatch(i), l.word]);
+  if (state.mode === 'arrive') items.push([el('span', { class: 'ring' }), 'You, at the time shown']);
   if (state.mode === 'arrive') items.push([box('repeating-linear-gradient(90deg,var(--slow) 0 3px,transparent 3px 6px)'), 'Slow now, under 50 mph (solid under 30). Shown when leaving now']);
   if (state.radar) items.push([box('linear-gradient(90deg,#b2cdfa,#3a4cb8)'), 'Snow, light to heavy'],
     [box('linear-gradient(90deg,#f5e4a6,#9c6c18)'), 'Rain, light to heavy'], [box('#b082d6'), 'Sleet or freezing rain']);
@@ -455,15 +474,56 @@ $('vtrip').onclick = fitTrip;
 $('vmtn').onclick = fitPasses;
 
 let timer = null;
-const stop = () => { clearInterval(timer); timer = null; $('play').textContent = '▶'; };
+function stop() { clearInterval(timer); timer = null; $('play').textContent = '▶'; }
 $('play').onclick = () => {
   if (timer) return stop();
-  if (state.t >= N - 1) state.t = i0;
+  const drive = state.mode === 'arrive';
+  if (drive && !(state.p < 1)) state.p = 0;       // from the start, or again after arriving
+  if (!drive && state.t >= N - 1) state.t = i0;
   $('play').textContent = '❚❚';
-  timer = setInterval(() => { if (state.t >= N - 1) return stop(); state.t++; draw(); }, 450);
+  timer = setInterval(() => {
+    if (drive ? state.p >= 1 : state.t >= N - 1) return stop();
+    if (drive) state.p = Math.min(1, state.p + .02); else state.t++;
+    draw();
+  }, drive ? 120 : 450);
+  draw();
 };
-$('time').min = i0; $('time').max = N - 1;
-$('time').oninput = e => { stop(); state.t = +e.target.value; draw(); };
+$('time').oninput = e => {
+  stop();
+  if (state.mode === 'arrive') state.p = e.target.value / 100; else state.t = +e.target.value;
+  draw();
+};
+
+/* ---------- weather symbols ---------- */
+// Shape carries the meaning; the forecast wording stays beside it.
+const CLOUD = 'M9 20h14a5 5 0 0 0 .6-10A7.5 7.5 0 0 0 9.8 9 5.6 5.6 0 0 0 9 20z';
+const flake = (x, y) => `M${x} ${y - 3.2}v6.4M${x - 2.8} ${y - 1.6}l5.6 3.2M${x - 2.8} ${y + 1.6}l5.6-3.2`;
+const drop = x => `M${x} 23l-2 6`;
+const SUN = 'M16 10.5a5.5 5.5 0 1 0 .01 0zM16 3v4M16 25v4M3 16h4M25 16h4M7 7l2.8 2.8M22.2 22.2L25 25M7 25l2.8-2.8M22.2 9.8L25 7';
+function weatherIcon(short, night) {
+  const s = short.toLowerCase();
+  const kind = /snow|flurr|blizzard/.test(s) ? (/heavy|blizzard/.test(s) ? 'heavy' : 'snow')
+    : /sleet|freezing rain|ice|wintry/.test(s) ? 'mix' : /rain|shower|drizzle|thunder/.test(s) ? 'rain'
+    : /fog/.test(s) ? 'fog' : /wind|breezy|blustery/.test(s) ? 'wind'
+    : /partly|mostly sunny|mostly clear/.test(s) ? 'partly' : /cloud|overcast/.test(s) ? 'cloud' : 'clear';
+  const moon = 'M20 5a11 11 0 1 0 7 17A9 9 0 0 1 20 5z';
+  const paths = {
+    heavy: [CLOUD, flake(8, 26) + flake(16, 27) + flake(24, 26)], snow: [CLOUD, flake(11, 26) + flake(21, 26)],
+    mix: [CLOUD, drop(12) + flake(21, 26)], rain: [CLOUD, drop(11) + drop(17) + drop(23)],
+    fog: ['', 'M5 10h22M8 15h20M4 20h20M9 25h18'], wind: ['', 'M3 12h17a3.5 3.5 0 1 0-3.5-4M3 18h22a3.5 3.5 0 1 1-3.5 4M3 24h10'],
+    partly: [night ? 'M13 3a7 7 0 1 0 6 10 6 6 0 0 1-6-10z' : 'M11 6a5 5 0 1 0 .01 0zM11 1v2M2 11h2M4.5 4.5L6 6M17.5 4.5L16 6', 'M11 27h13a4.5 4.5 0 0 0 .5-9 6.5 6.5 0 0 0-12-1.5A5.3 5.3 0 0 0 11 27z'],
+    cloud: ['M9 24h14a5.5 5.5 0 0 0 .6-11A8 8 0 0 0 9.6 12 6 6 0 0 0 9 24z', ''], clear: [night ? moon : SUN, ''],
+  }[kind];
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 32 32'); svg.setAttribute('class', `wx wx-${kind}`); svg.setAttribute('aria-hidden', 'true');
+  paths.forEach((d, i) => {
+    if (!d) return;
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', d); path.setAttribute('class', i ? 'fg' : 'bg');
+    svg.append(path);
+  });
+  return svg;
+}
 
 /* ---------- lists ---------- */
 function renderRoad() {
@@ -487,7 +547,7 @@ function renderWeek() {
   if (!w) { $('week').replaceChildren('Outlook unavailable.'); return; }
   $('weektitle').textContent = `Week ahead at ${w.name}`;
   $('week').replaceChildren(...w.days.map(d => el('div', { class: 'wd', title: d.text },
-    el('b', {}, d.name), el('span', { class: 't' }, `${d.temp}°F`), el('div', {}, d.short))));
+    el('b', {}, d.name), el('div', { class: 'now' }, weatherIcon(d.short, /night/i.test(d.name)), el('span', { class: 't' }, `${d.temp}°F`)), el('div', {}, d.short))));
 }
 
 function renderAll() {
