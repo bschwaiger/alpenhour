@@ -2,7 +2,7 @@
 
 **Pick your hour to the mountains.** See when to drive from San Francisco to Donner Lake, Truckee, Lake Tahoe, Kirkwood or Bear Valley, with road conditions hour by hour, marked by color, shape and word.
 
-- A departure planner for the next two days
+- A departure planner for the next two days, for the drive up and the drive home
 - A preview of your drive, or of conditions at any hour, and an outlook for the days after
 - A map with forecast radar, chain control, CHP incidents and highway signs
 - Slow stretches from measured traffic speeds

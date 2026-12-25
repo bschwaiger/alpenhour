@@ -44,18 +44,27 @@ const fDay = fmt({ weekday: 'short' }), fHour = fmt({ hour: 'numeric' }), fTime 
 const when = s => `${fDay.format(s * 1000)} ${fHour.format(s * 1000)}`;
 const hm = min => `${Math.floor(Math.round(min) / 60)} h ${String(Math.round(min) % 60).padStart(2, '0')} min`;
 
-const state = { dest: 'donnerlake', dep: null, t: i0, p: null, mode: 'drive', radar: true, chains: true, incidents: true, signs: false };
+const state = { back: false, dest: 'donnerlake', dep: null, t: i0, p: null, mode: 'drive', radar: true, chains: true, incidents: true, signs: false };
 try { const d = localStorage.getItem('dest'); if (geo.routes.some(r => r.id === d)) state.dest = d; } catch (e) { /* private mode */ }
 
-const route = () => geo.routes.find(r => r.id === state.dest);
-const per = () => live.routes[state.dest];
+// The drive back is the same road, reversed; its chain control, traffic and signs are the other direction's.
+const reversed = geo.routes.map(r => {
+  const km = r.prof.at(-1)[1];
+  return { ...r, id: r.id + '~back', via: [...r.via].reverse(), pts: [...r.pts].reverse().map(([x, y, f]) => [x, y, 1 - f]),
+    prof: [...r.prof].reverse().map(([f, d, up]) => [1 - f, km - d, up]) };
+});
+const key = (id = state.dest) => id + (state.back ? '~back' : '');
+const byKey = k => [...geo.routes, ...reversed].find(r => r.id === k);
+const route = () => byKey(key());
+const per = () => live.routes[key()];
+const destPoint = () => geo.routes.find(r => r.id === state.dest).pts.at(-1);
 const age = () => nowS() - live.generated;
 const trafficFresh = () => age() < 5400 && !live.missing.includes('traffic');
 
 /* ---------- trip model ---------- */
 const driveMin = d => route().min + (d === i0 && trafficFresh() ? per().delay || 0 : 0);
 const depTime = d => d === i0 ? Math.max(nowS(), H[d]) : H[d];
-function levelAt(pid, frac, at, id = state.dest) {
+function levelAt(pid, frac, at, id = key()) {
   const idx = Math.max(0, Math.floor((at - H[0]) / 3600));
   if (idx >= N) return null;
   let l = +live.points[pid].lv[idx];
@@ -92,7 +101,7 @@ function plan() {
 }
 
 // Speeds are measured, never forecast: the map shows the latest ones and the legend says from when.
-const speedNow = (i, id = state.dest) => {
+const speedNow = (i, id = key()) => {
   const v = trafficFresh() ? (live.routes[id].sp || [])[i] : 0;
   return v && v < 50 ? v : 0;
 };
@@ -105,6 +114,16 @@ function slowMiles(t) {
 /* ---------- header, hero, hours ---------- */
 let P;
 function renderDests() {
+  const both = !!live.routes[geo.routes[0].id + '~back'];
+  $('direction').style.display = both ? '' : 'none';
+  $('wheretitle').textContent = state.back ? 'Coming back from' : 'Where to';
+  for (const b of $('direction').children) {
+    b.setAttribute('aria-pressed', String((b.dataset.v === 'back') === state.back));
+    b.onclick = () => {
+      stop(); state.back = b.dataset.v === 'back'; state.dep = null; state.t = i0; state.p = null;
+      renderAll(); fitTrip();
+    };
+  }
   $('dests').replaceChildren(...geo.routes.map(r => {
     const b = el('button', { 'aria-pressed': String(r.id === state.dest) }, r.name);
     b.onclick = () => {
@@ -119,7 +138,7 @@ const current = () => P.trips[(state.dep ?? P.best?.d ?? i0) - i0] || P.best;
 
 function renderHero() {
   const r = route();
-  $('routeline').textContent = `San Francisco → ${r.name} · via ${r.via.filter(v => !v.startsWith('FR')).map(v => v.replace(' ', '-')).join(', ')} · ${Math.round(r.km / 1.609)} mi`;
+  $('routeline').textContent = `${state.back ? `${r.name} → San Francisco` : `San Francisco → ${r.name}`} · via ${r.via.filter(v => !v.startsWith('FR')).map(v => v.replace(' ', '-')).join(', ')} · ${Math.round(r.km / 1.609)} mi`;
   const notes = [];
   if (age() > 2 * 3600) notes.push(`This data is ${Math.round(age() / 3600)} h old. Road information may be wrong now.`);
   const names = { chains: 'chain control', closures: 'closures', signs: 'highway signs', incidents: 'incidents', traffic: 'traffic', outlook: 'weather warnings' };
@@ -143,7 +162,7 @@ function renderHero() {
   if (t) pills.push(el('span', { class: 'pill' }, swatch(t.max), `Leaving now: ${LEVELS[t.max].word.toLowerCase()}, ${hm(t.min)}`));
   if (trafficFresh() && per().delay !== undefined) pills.push(el('span', { class: 'pill' },
     el('span', { class: 'sw ' + (per().delay > 15 ? 'l1' : 'l0') }, '↦'), per().delay > 3 ? `Traffic now adds ${per().delay} min` : 'Traffic flowing now'));
-  const n = live.chains.filter(c => c.r.includes(state.dest)).length;
+  const n = live.chains.filter(c => c.r.includes(key())).length;
   if (n) pills.push(el('span', { class: 'pill' }, swatch(2), 'Chain control in force'));
   for (const alert of live.outlook[PASS[state.dest] ?? 0]?.alerts || []) pills.push(el('span', { class: 'pill' }, el('span', { class: 'sw l1', 'aria-hidden': 'true' }, '!'), alert));
   $('nowline').replaceChildren(...pills);
@@ -194,8 +213,8 @@ const CAR = {
   wheels: [14, 46],
 };
 const WHEEL = [[6, '#12233a'], [3.2, '#dbe4ee'], [1.1, '#12233a']];
-function drawCar(x, y) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(CAR.size, CAR.size); ctx.translate(-30, -28);
+function drawCar(x, y, west) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(west ? -CAR.size : CAR.size, CAR.size); ctx.translate(-30, -28);
   const body = new Path2D(CAR.body), disc = (cx, r, fill) => { ctx.beginPath(); ctx.arc(cx, 22, r, 0, 7); ctx.fillStyle = fill; ctx.fill(); };
   ctx.lineJoin = 'round'; ctx.lineWidth = 6; ctx.strokeStyle = '#fff'; ctx.stroke(body);
   for (const cx of CAR.wheels) disc(cx, 7.6, '#fff');
@@ -258,8 +277,8 @@ function renderPicked() {
   S('path', { d: `M${X(0)},150 ` + prof.map(p => `L${X(p[1])},${Y(p[2])}`).join(' ') + ` L${X(total)},150Z`, fill: 'var(--r3)', opacity: .35 });
   const road = S('g', {});
   const atFrac = f => prof.reduce((a, b) => Math.abs(b[0] - f) < Math.abs(a[0] - f) ? b : a);
-  S('text', { x: 6, y: 172 }, 'SF'); S('text', { x: 6, y: 192, class: 'mu' }, fTime.format(t.start * 1000));
-  S('text', { x: VW - 6, y: 172, 'text-anchor': 'end' }, r.name);
+  S('text', { x: 6, y: 172 }, state.back ? r.name : 'SF'); S('text', { x: 6, y: 192, class: 'mu' }, fTime.format(t.start * 1000));
+  S('text', { x: VW - 6, y: 172, 'text-anchor': 'end' }, state.back ? 'SF' : r.name);
   S('text', { x: VW - 6, y: 192, 'text-anchor': 'end', class: 'mu' }, fTime.format((t.start + t.min * 60) * 1000));
   const used = [];
   const summitsFirst = placeFracs().sort((a, b) => /Summit|Pass/.test(b.name) - /Summit|Pass/.test(a.name));
@@ -281,10 +300,11 @@ function renderPicked() {
     $('picked').textContent += mi ? ` Slow right now on about ${Math.max(1, Math.round(mi))} mi.` : ' No slow stretches right now where there are sensors.';
   }
   if ((per().ice || []).length && t.start - live.generated < 9 * 3600) $('picked').textContent += ' Caltrans signs report ice or snow on the way.';
-  const dest = r.pts.at(-1), q = `${dest[1]},${dest[0]}`;
+  const dest = destPoint(), far = `${dest[1]},${dest[0]}`, home = 'San+Francisco%2C+CA';
+  const [from, q] = state.back ? [far, home] : [home, far];
   $('links').replaceChildren(...[
-    ['Live traffic in Google Maps', `https://www.google.com/maps/dir/?api=1&origin=San+Francisco%2C+CA&destination=${q}&travelmode=driving`],
-    ['Apple Maps', `https://maps.apple.com/?saddr=San+Francisco%2C+CA&daddr=${q}&dirflg=d`],
+    ['Live traffic in Google Maps', `https://www.google.com/maps/dir/?api=1&origin=${from}&destination=${q}&travelmode=driving`],
+    ['Apple Maps', `https://maps.apple.com/?saddr=${from}&daddr=${q}&dirflg=d`],
     ['Caltrans QuickMap', 'https://quickmap.dot.ca.gov/']].map(([name, url]) => el('a', { href: url, target: '_blank', rel: 'noopener' }, name)));
 }
 
@@ -335,7 +355,7 @@ const css = name => getComputedStyle(document.documentElement).getPropertyValue(
 let hits = [];
 
 function segments(id) {                            // route polyline cut at the 5 km samples
-  const r = geo.routes.find(x => x.id === id), s = live.routes[id].s;
+  const r = byKey(id), s = live.routes[id].s;
   return s.slice(1).map((b, i) => {
     const a = s[i];
     const mid = r.pts.filter(p => p[2] > a[1] && p[2] < b[1]).map(p => [p[0], p[1]]);
@@ -354,6 +374,10 @@ function draw() {
   const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
   if (!w || !P) return;
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = w * dpr; cv.height = h * dpr; }
+  // The view never leaves the map image: no bare margins when zooming, dragging or on a wide screen.
+  view.z = Math.max(view.z, w / IW, h / IH);
+  view.x = Math.min(IW - w / 2 / view.z, Math.max(w / 2 / view.z, view.x));
+  view.y = Math.min(IH - h / 2 / view.z, Math.max(h / 2 / view.z, view.y));
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = css('--water'); ctx.fillRect(0, 0, w, h);
   if (img.complete && img.naturalWidth) ctx.drawImage(img, sx(0), sy(0), IW * view.z, IH * view.z);
@@ -367,8 +391,8 @@ function draw() {
 
   // Every road shows the same things in both views; on your drive the chosen route is drawn heavier.
   const ink = '#12233a';
-  const ids = geo.routes.map(r => r.id).filter(id => live.routes[id]).sort((a, b) => (a === state.dest) - (b === state.dest));
-  const roads = ids.map(id => ({ segs: segments(id), main: !driving || id === state.dest }));
+  const ids = geo.routes.map(r => key(r.id)).filter(id => live.routes[id]).sort((a, b) => (a === key()) - (b === key()));
+  const roads = ids.map(id => ({ segs: segments(id), main: !driving || id === key() }));
   const segs = roads.flatMap(r => r.segs);
   const slowAt = s => speedNow(s.i, s.id);
   const slow = segs.filter(slowAt);
@@ -411,9 +435,9 @@ function draw() {
 
   const carAt = driving ? m.p : undefined;
   if (carAt !== undefined) {
-    const p = route().pts.reduce((a, b) => Math.abs(b[2] - carAt) < Math.abs(a[2] - carAt) ? b : a);
-    const [x, y] = pt(p[0], p[1]);
-    drawCar(x, y - 3);
+    const near = f => route().pts.reduce((a, b) => Math.abs(b[2] - f) < Math.abs(a[2] - f) ? b : a);
+    const p = near(carAt), [x, y] = pt(p[0], p[1]);
+    drawCar(x, y - 3, near(Math.min(1, carAt + .03))[0] < near(Math.max(0, carAt - .03))[0]);
   }
   paintProfile(t, m, carAt);
   const runs = [];
@@ -431,7 +455,7 @@ function draw() {
   ctx.font = '600 12px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   const labels = [['San Francisco', 37.775, -122.419], ['Sacramento', 38.582, -121.494], ['Auburn', 38.897, -121.077],
     ['Truckee', 39.328, -120.183], ['South Lake Tahoe', 38.935, -119.977], ['Reno', 39.53, -119.814], ['Placerville', 38.73, -120.799],
-    [route().name, route().pts.at(-1)[1], route().pts.at(-1)[0]]];
+    [route().name, destPoint()[1], destPoint()[0]]];
   const used = [];
   for (const [name, lat, lon] of labels.reverse()) {
     const [x, y] = pt(lon, lat), width = ctx.measureText(name).width;
@@ -572,7 +596,7 @@ function weatherIcon(short, night) {
 
 /* ---------- lists ---------- */
 function renderRoad() {
-  const mine = list => list.filter(x => x.r.includes(state.dest));
+  const mine = list => list.filter(x => x.r.includes(key()));
   const block = (title, rows, none) => [el('h4', {}, title), rows.length ? el('ul', {}, ...rows.map(r => el('li', {}, r))) : el('ul', {}, el('li', {}, none))];
   const gone = name => live.missing.includes(name) ? 'Feed unavailable in this snapshot.' : null;
   const byHw = {};

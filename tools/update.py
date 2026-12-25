@@ -212,7 +212,19 @@ def sample_routes():
                 last = s[3]
         picked.append((pts[-1][0], pts[-1][1], 1.0, along))
         out[r["id"]] = {"dense": samples, "picked": picked}
+    for rid, r in list(out.items()):  # the drive back: same road, other direction
+        out[rid + BACK] = {k: [(x, y, 1 - f, along - a) for x, y, f, a in reversed(r[k])] for k in r}
     return out
+
+
+BACK = "~back"
+OPPOSITE = {"E": "W", "W": "E", "N": "S", "S": "N", "East": "West", "West": "East"}
+
+
+def fits(rid, direction, up):
+    """Is traffic in `direction` going the way route `rid` goes? `up` is the direction on the way to Tahoe."""
+    want = OPPOSITE[up] if rid.endswith(BACK) else up
+    return direction not in OPPOSITE or direction == want
 
 
 def rate(snow, ground, gust, wet, earlier=()):
@@ -297,12 +309,12 @@ def chain_control(routes, per_route):
                 continue  # MAX, TTSD and similar are truck-only rules
             lon, lat = float(loc["longitude"]), float(loc["latitude"])
             hits = along_route(routes, lon, lat)
+            if hw in ("I-80", "US-50"):  # the two freeways post each direction separately
+                hits = [h for h in hits if fits(h[0], loc["direction"], "East")]
             if not hits:
                 continue
             out.append({"hw": hw, "name": loc["locationName"], "dir": loc["direction"], "status": status,
                         "lon": round(lon, 4), "lat": round(lat, 4), "r": sorted({h[0] for h in hits})})
-            if hw in ("I-80", "US-50") and loc["direction"] != "East":
-                continue  # all trips here run eastbound on the two freeways
             for rid, frac in hits:
                 spans.setdefault((rid, hw, 3 if status in ("HT", "RC") else 2), []).append(frac)
     if not ok:
@@ -358,7 +370,7 @@ def signs(routes):
                 lon, lat = float(loc["longitude"]), float(loc["latitude"])
             except (KeyError, ValueError):
                 continue
-            hits = along_route(routes, lon, lat, .8)
+            hits = [h for h in along_route(routes, lon, lat, .8) if fits(h[0], loc.get("direction"), "East")]
             if hits:
                 out.append({"text": text, "dir": loc.get("direction"), "name": loc.get("locationName"),
                             "lon": round(lon, 4), "lat": round(lat, 4), "r": sorted({h[0] for h in hits})})
@@ -375,7 +387,8 @@ def ice_spans(routes, per_route, found):
     for sign in found:
         if not SIGN_ICE.search(sign["text"].upper()):
             continue
-        for rid in sign["r"]:
+        # ice on the road counts for both directions, whichever way the sign faces
+        for rid, _ in along_route(routes, sign["lon"], sign["lat"], .8):
             dense = routes[rid]["dense"]
             here = min(dense, key=lambda s: (s[0] - sign["lon"]) ** 2 * .61 + (s[1] - sign["lat"]) ** 2)[3]
             near = [s[2] for s in dense if abs(s[3] - here) <= ICE_REACH_KM]
@@ -432,7 +445,7 @@ def stations(routes):
     for vds in ET.parse(path).getroot().iter("vds"):
         a = vds.attrib
         hw = a.get("freeway_id", "")
-        if a.get("type") != "ML" or hw not in TOWARD or (TOWARD[hw] and a.get("freeway_dir") != TOWARD[hw]):
+        if a.get("type") != "ML" or hw not in TOWARD:
             continue
         try:
             lon, lat = float(a["longitude"]), float(a["latitude"])
@@ -445,8 +458,10 @@ def stations(routes):
                     d = km(x, y, lon, lat)
                     if d <= .6 and d < best.get(rid, (9, 0))[0]:
                         best[rid] = (d, along)
-        if best:
-            out[a["id"]] = [(rid, along) for rid, (_, along) in best.items()]
+        found = [(rid, along) for rid, (_, along) in best.items()
+                 if not TOWARD[hw] or fits(rid, a.get("freeway_dir"), TOWARD[hw])]
+        if found:
+            out[a["id"]] = found
     return out
 
 
@@ -471,7 +486,7 @@ def traffic(routes, per_route):
         raise ValueError("no usable PeMS speeds")
     for rid, r in routes.items():
         picked = r["picked"]
-        total_min = next(g["min"] for g in GEO["routes"] if g["id"] == rid)
+        total_min = next(g["min"] for g in GEO["routes"] if g["id"] == rid.removesuffix(BACK))
         bins = [[] for _ in picked[1:]]
         for sid, v in speeds.items():
             for hit, along in where[sid]:

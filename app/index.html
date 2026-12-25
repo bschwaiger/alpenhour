@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Alpenhour</title>
-<meta name="description" content="Unofficial road condition estimates, hour by hour, for the drive from San Francisco to Donner Lake, Truckee, Lake Tahoe and Bear Valley.">
+<meta name="description" content="Unofficial road condition estimates, hour by hour, for the drive from San Francisco to Donner Lake, Truckee, Lake Tahoe and Bear Valley, and back.">
 <meta name="claude:search" content="When to drive from San Francisco to Donner Lake, Truckee, Lake Tahoe and Bear Valley: a departure planner with a map of road conditions, forecast radar, chain control, measured traffic and elevation profile. Road conditions marked by color, shape and word. Unofficial.">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -22,7 +22,13 @@
 <main>
   <p id="stale" class="banner" hidden></p>
   <section class="card">
-    <h3>Where to</h3>
+    <div class="wherehead">
+      <h3 id="wheretitle">Where to</h3>
+      <div class="dirs" id="direction" role="group" aria-label="Direction">
+        <button data-v="up">To the mountains</button>
+        <button data-v="back">Back to the Bay</button>
+      </div>
+    </div>
     <nav id="dests" aria-label="Destination"></nav>
   </section>
 

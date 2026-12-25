@@ -23,7 +23,7 @@ VIA = {"kirkwood": [(38.3488, -120.7741), (38.6713, -120.1180)]}
 # The demo router's car speeds run slow for California highways; scale its times.
 SPEEDUP = 0.82
 UA = {"User-Agent": "alpenhour/0.1 (road conditions map)"}
-BOUNDS = (-123.05, 37.35, -119.15, 39.85)  # west, south, east, north
+BOUNDS = (-124.0, 37.35, -118.4, 39.85)  # west, south, east, north
 
 ORIGIN = ("San Francisco", 37.7749, -122.4194)
 DESTINATIONS = [
