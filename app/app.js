@@ -162,7 +162,7 @@ function renderHero() {
   if (t) pills.push(el('span', { class: 'pill' }, swatch(t.max), `Leaving now: ${LEVELS[t.max].word.toLowerCase()}, ${hm(t.min)}`));
   if (trafficFresh() && per().delay !== undefined) pills.push(el('span', { class: 'pill' },
     el('span', { class: 'sw ' + (per().delay > 15 ? 'l1' : 'l0') }, '↦'), per().delay > 3 ? `Traffic now adds ${per().delay} min` : 'Traffic flowing now'));
-  const n = live.chains.filter(c => c.r.includes(key())).length;
+  const n = live.chains.filter(c => c.status !== 'ROAD CLOSED' && c.r.includes(key())).length;
   if (n) pills.push(el('span', { class: 'pill' }, swatch(2), 'Chain control in force'));
   for (const alert of live.outlook[PASS[state.dest] ?? 0]?.alerts || []) pills.push(el('span', { class: 'pill' }, el('span', { class: 'sw l1', 'aria-hidden': 'true' }, '!'), alert));
   $('nowline').replaceChildren(...pills);
@@ -423,7 +423,7 @@ function draw() {
   if (state.signs) for (const s of live.signs) marker(s.lon, s.lat, 'dia', '#fff', '', `Sign, ${s.name}: ${s.text}`);
   if (state.chains) {
     let drawn = [];
-    for (const c of live.chains) {
+    for (const c of live.chains.filter(c => c.status !== 'ROAD CLOSED')) {
       const p = pt(c.lon, c.lat);
       if (drawn.some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < 18)) continue;
       drawn.push(p);
@@ -431,7 +431,7 @@ function draw() {
     }
   }
   if (state.incidents) for (const c of live.incidents) marker(c.lon, c.lat, 'tri', '#e69f00', '!', `${c.kind}: ${c.where}, reported ${c.time}`);
-  for (const c of live.closures) marker(c.lon, c.lat, 'sq', '#14181d', '', `${c.hw} closed at ${c.name}`);
+  for (const c of [...live.closures, ...live.chains.filter(c => c.status === 'ROAD CLOSED')]) marker(c.lon, c.lat, 'sq', '#14181d', '', `${c.hw} closed at ${c.name}`);
 
   const carAt = driving ? m.p : undefined;
   if (carAt !== undefined) {
@@ -600,12 +600,13 @@ function renderRoad() {
   const block = (title, rows, none) => [el('h4', {}, title), rows.length ? el('ul', {}, ...rows.map(r => el('li', {}, r))) : el('ul', {}, el('li', {}, none))];
   const gone = name => live.missing.includes(name) ? 'Feed unavailable in this snapshot.' : null;
   const byHw = {};
-  for (const c of mine(live.chains)) (byHw[`${c.hw} ${c.dir}bound, ${c.status}`] ||= []).push(c.name);
+  const shut = mine(live.chains).filter(c => c.status === 'ROAD CLOSED');
+  for (const c of mine(live.chains).filter(c => c.status !== 'ROAD CLOSED')) (byHw[`${c.hw} ${c.dir}bound, ${c.status}`] ||= []).push(c.name);
   const signs = [...new Map(mine(live.signs).map(s => [s.text, s])).values()].slice(0, 6);
   const pass = live.outlook[PASS[state.dest] ?? 0];
   $('road').replaceChildren(
     ...block(`Weather warnings${pass ? ' at ' + pass.name : ''}`, pass?.alerts || [], gone('outlook') || 'No National Weather Service alert.'),
-    ...block('Closures', mine(live.closures).map(c => `${c.hw} closed at ${c.name}`), gone('closures') || 'No full closure reported on this route.'),
+    ...block('Closures', [...mine(live.closures), ...shut].map(c => `${c.hw} closed at ${c.name}`), gone('closures') || 'No full closure reported on this route.'),
     ...block('Chain control', Object.entries(byHw).map(([k, v]) => `${k}: ${v[0]}${v.length > 1 ? ' to ' + v.at(-1) : ''}`), gone('chains') || 'None in force on this route.'),
     ...block('CHP incidents', mine(live.incidents).map(c => `${c.kind}: ${c.where} (${c.time.replace(/\s\d{4}\s/, ', ')})`), gone('incidents') || 'None reported on this route.'),
     ...block('Highway signs', signs.map(s => `${s.name}: ${s.text}`), gone('signs') || 'No road messages.'),

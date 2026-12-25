@@ -305,10 +305,12 @@ def chain_control(routes, per_route):
             if not hw or cc.get("inService") != "true":
                 continue
             ok = True
-            if status not in ("R-1", "R-2", "R-3", "HT", "RC"):
+            if status not in ("R-1", "R-2", "R-3", "HT", "RC", "ROAD CLOSED"):
                 continue  # MAX, TTSD and similar are truck-only rules
             lon, lat = float(loc["longitude"]), float(loc["latitude"])
             hits = along_route(routes, lon, lat)
+            if status == "ROAD CLOSED":  # a gate at the far end of a drive closes the road beyond it, not the drive
+                hits = [h for h in hits if .005 < h[1] < .995]
             if hw in ("I-80", "US-50"):  # the two freeways post each direction separately
                 hits = [h for h in hits if fits(h[0], loc["direction"], "East")]
             if not hits:
@@ -316,7 +318,7 @@ def chain_control(routes, per_route):
             out.append({"hw": hw, "name": loc["locationName"], "dir": loc["direction"], "status": status,
                         "lon": round(lon, 4), "lat": round(lat, 4), "r": sorted({h[0] for h in hits})})
             for rid, frac in hits:
-                spans.setdefault((rid, hw, 3 if status in ("HT", "RC") else 2), []).append(frac)
+                spans.setdefault((rid, hw, 3 if status in ("HT", "RC", "ROAD CLOSED") else 2), []).append(frac)
     if not ok:
         raise ValueError("no chain control records")
     for (rid, _, level), fr in spans.items():
@@ -330,7 +332,7 @@ def closures(routes):
         for row in caltrans("lcs", "lcs", district):
             c, loc = row["lcs"]["closure"], row["lcs"]["location"]
             b, t = loc["begin"], c["closureTimestamp"]
-            if c.get("typeOfClosure") != "Full" or c.get("facility") != "Mainline":
+            if c.get("typeOfClosure") != "Full" or c.get("facility") not in ("Mainline", "Conventional Hwy"):
                 continue
             try:
                 if not int(t["closureStartEpoch"]) <= now <= int(t["closureEndEpoch"]):
@@ -338,7 +340,7 @@ def closures(routes):
                 lon, lat = float(b["beginLongitude"]), float(b["beginLatitude"])
             except (KeyError, ValueError):
                 continue
-            hits = along_route(routes, lon, lat, .3)
+            hits = [h for h in along_route(routes, lon, lat, .3) if .005 < h[1] < .995]
             if hits and (b.get("beginRoute"), b.get("beginLocationName")) not in seen:
                 seen.add((b.get("beginRoute"), b.get("beginLocationName")))
                 out.append({"hw": b.get("beginRoute"), "name": b.get("beginLocationName"),
