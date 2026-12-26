@@ -4,5 +4,7 @@
   "compatibility_date": "2026-12-01",
   "main": "worker/timer.js",
   "assets": { "directory": "./app" },
-  "triggers": { "crons": ["*/5 * * * *"] }
+  "workers_dev": false,
+  "preview_urls": false,
+  "triggers": { "crons": [] }
 }
