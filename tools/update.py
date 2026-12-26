@@ -116,12 +116,15 @@ def hrrr(cycle, fh, variables):
     return out
 
 
-def exists(cycle, fh):
+def exists(cycle, last):
+    """Is every forecast hour up to `last` published? NOAA does not upload them in order."""
+    prefix = f"hrrr.{cycle:%Y%m%d}/conus/hrrr.t{cycle:%H}z.wrfsfcf"
     try:
-        get(url_of(cycle, fh) + ".idx", tries=1)
-        return True
+        listing = get(f"{AWS}/?list-type=2&prefix={prefix}", tries=2).decode()
     except Exception:
         return False
+    published = set(re.findall(r"wrfsfcf(\d\d)\.grib2\.idx<", listing))
+    return all(f"{fh:02d}" in published for fh in range(last + 1))
 
 
 def pick_cycles(now):
